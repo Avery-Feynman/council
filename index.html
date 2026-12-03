@@ -128,6 +128,20 @@ footer{background:var(--bg2);border-top:1px solid var(--line);padding:8px 10px c
 #inp:focus{border-color:var(--brassd)}
 #send{width:46px;height:46px;flex:none;border:0;border-radius:50%;background:var(--brass);color:#1b1708;display:grid;place-items:center}
 #send.stop{background:var(--ox);color:#fff}
+#attach{width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:var(--bg)}
+#tray{display:flex;gap:8px;overflow-x:auto;margin-bottom:8px}#tray:empty{display:none}
+.pend-att{position:relative;flex:none;display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:6px 34px 6px 6px;max-width:220px;font-size:13px}
+.pend-att img{width:44px;height:44px;object-fit:cover;border-radius:8px;flex:none}
+.pend-att .x{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:0;background:none;color:var(--soft);font-size:18px}
+.pend-att span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.atts{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px;margin-top:6px}
+.thumb{border:0;padding:0;background:none;position:relative;border-radius:10px;overflow:hidden;width:120px;height:120px}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb i{position:absolute;left:4px;bottom:4px;font:600 11px/1 system-ui;font-style:normal;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:3px 5px}
+.fchip{display:inline-flex;align-items:center;gap:6px;border:1px solid #5d6a44;border-radius:10px;padding:6px 9px;font-size:13.5px;max-width:100%}
+.fchip b{font:700 10.5px/1 ui-monospace,Menlo,monospace;background:var(--brass);color:#1b1708;border-radius:4px;padding:3px 4px}
+.fchip small{color:var(--dim)}
+.viewer img{width:100%;height:auto;border-radius:10px;display:block}
 #send svg{width:21px;height:21px}
 #send:disabled{opacity:.45}
 .hint{font-size:12px;color:var(--dim);margin-top:6px;min-height:1em}
@@ -189,7 +203,10 @@ footer{background:var(--bg2);border-top:1px solid var(--line);padding:8px 10px c
         <button id="talk" title="Let the members respond to each other">Let them talk ↻</button>
         <span id="mchips" style="display:contents"></span>
       </div>
+      <div id="tray"></div>
       <div class="row">
+        <button class="ib" id="attach" aria-label="Attach a photo or file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg></button>
+        <input type="file" id="file" multiple accept="image/*,.pdf,.txt,.md,.markdown,.csv,.tsv,.json,.xml,.html,.py,.js,text/*" hidden>
         <textarea id="inp" rows="1" placeholder="Talk to the room…" aria-label="Message"></textarea>
         <button id="send" aria-label="Send"></button>
       </div>
@@ -203,7 +220,7 @@ footer{background:var(--bg2);border-top:1px solid var(--line);padding:8px 10px c
 <script type="module">
 {
 /* ───────── constants ───────── */
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const PROV = {
   openai:   {label:'OpenAI', def:'gpt-6.2-sol', keyHelp:'platform.openai.com → API keys'},
   anthropic:{label:'Anthropic', def:'claude-sonnet-5-5', keyHelp:'console.anthropic.com → API keys'},
@@ -289,12 +306,13 @@ function md(src){
 /* ───────── rooms ───────── */
 function newRoom(){const r={id:uid(),title:'',created:Date.now(),updated:Date.now(),messages:[],rot:0,sessions:0};rooms.unshift(r);curId=r.id;saveRooms(true);return r}
 function ensureRoom(){if(!cur()){curId=rooms[0]?.id||null;if(!cur())newRoom()}return cur()}
-function roomTitle(r){if(r.title)return r.title;const f=r.messages.find(m=>m.who==='user');return f?f.text.split(/\s+/).slice(0,7).join(' ')+(f.text.split(/\s+/).length>7?'…':''):'New room'}
+function roomTitle(r){if(r.title)return r.title;const f=r.messages.find(m=>m.who==='user');if(!f)return 'New room';if(!f.text&&f.atts?.length)return 'Shared '+f.atts[0].name;return f.text.split(/\s+/).slice(0,7).join(' ')+(f.text.split(/\s+/).length>7?'…':'')}
 
 /* ───────── transcript & prompts ───────── */
 function verdictPlain(v){if(!v)return'';let s=v.ruling||'';if(v.dissent)s+=`\nDissent: ${v.dissent}`;return s}
+function attText(m){let s='';for(const a of m.atts||[]){if(a.kind==='image')s+=`\n[${S.userName} shared Image ${a.n}: ${a.name}]`;else{const t=ATT.get(a.id);s+=`\n[${S.userName} attached the file "${a.name}"${a.trunc?' (only the first part is included)':''}]\n<<<\n${t??'(file content is not available on this device)'}\n>>>`}}return s}
 function lineFor(m){
-  if(m.who==='user')return `${S.userName}: ${m.text}`;
+  if(m.who==='user')return `${S.userName}: ${m.text||''}${attText(m)}`;
   if(m.kind==='divider')return `— ${m.text} —`;
   if(m.kind==='verdict')return m.verdict?`[CHAIR] Verdict (${m.name} presiding): ${verdictPlain(m.verdict)}`:null;
   if(m.err||!m.text)return null;
@@ -330,35 +348,37 @@ async function readSSE(res,onData){
       if(!line.startsWith('data:'))continue;const d=line.slice(5).trim();if(!d)continue;if(d==='[DONE]')return;
       let j;try{j=JSON.parse(d)}catch{continue}onData(j)}}
 }
-async function callModel(seat,system,user,onDelta,signal,onStatus){
+async function callModel(seat,system,user,onDelta,signal,onStatus,imgs){
+  imgs=imgs&&imgs.length?imgs:null;const b64=u=>u.slice(u.indexOf(',')+1);
   const p=seat.provider,key=S.keys[p];
   if(p!=='local'&&!key)throw new Error(`No ${PROV[p].label} API key yet. Add it in Settings.`);
   if(p==='openai'||p==='xai'||p==='mistral'||p==='openrouter'){
     const url={openai:'https://api.openai.com/v1/chat/completions',xai:'https://api.x.ai/v1/chat/completions',mistral:'https://api.mistral.ai/v1/chat/completions',openrouter:'https://openrouter.ai/api/v1/chat/completions'}[p];
     const res=await fetch(url,{method:'POST',signal,headers:Object.assign({'Content-Type':'application/json',Authorization:`Bearer ${key}`},p==='openrouter'?{'X-Title':'The Council'}:{}),
-      body:JSON.stringify({model:seat.model,stream:true,messages:[{role:'system',content:system},{role:'user',content:user}]})});
+      body:JSON.stringify({model:seat.model,stream:true,messages:[{role:'system',content:system},{role:'user',content:imgs?[{type:'text',text:user},...imgs.flatMap(i=>[{type:'text',text:`Image ${i.n} (${i.name}):`},{type:'image_url',image_url:{url:i.url}}])]:user}]})});
     if(!res.ok)await fail(res,seat);
     await readSSE(res,j=>{if(j.error)throw new Error(j.error.message||'stream error');const d=j.choices?.[0]?.delta?.content;if(d)onDelta(d)});
   }else if(p==='anthropic'){
     const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-      body:JSON.stringify({model:seat.model,max_tokens:4096,stream:true,system,messages:[{role:'user',content:user}]})});
+      body:JSON.stringify({model:seat.model,max_tokens:4096,stream:true,system,messages:[{role:'user',content:imgs?[...imgs.flatMap(i=>[{type:'text',text:`Image ${i.n} (${i.name}):`},{type:'image',source:{type:'base64',media_type:'image/jpeg',data:b64(i.url)}}]),{type:'text',text:user}]:user}]})});
     if(!res.ok)await fail(res,seat);
     await readSSE(res,j=>{if(j.type==='error')throw new Error(j.error?.message||'stream error');if(j.type==='content_block_delta'&&j.delta?.type==='text_delta')onDelta(j.delta.text)});
   }else if(p==='google'){
     const noSys=NO_SYS.has(seat.model);
-    const body=noSys?{contents:[{role:'user',parts:[{text:`${system}\n\n---\n\n${user}`}]}]}:{systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:user}]}]};
+    const gParts=t=>[{text:t},...(imgs||[]).flatMap(i=>[{text:`Image ${i.n} (${i.name}):`},{inline_data:{mime_type:'image/jpeg',data:b64(i.url)}}])];
+    const body=noSys?{contents:[{role:'user',parts:gParts(`${system}\n\n---\n\n${user}`)}]}:{systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:gParts(user)}]};
     const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(seat.model)}:streamGenerateContent?alt=sse`,{method:'POST',signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},
       body:JSON.stringify(body)});
     if(!res.ok&&res.status===400&&!noSys){
       const t=await res.clone().text().catch(()=>'');
-      if(/instruction is not enabled|system[ _]?instruction/i.test(t)){NO_SYS.add(seat.model);return callModel(seat,system,user,onDelta,signal,onStatus)}
+      if(/instruction is not enabled|system[ _]?instruction/i.test(t)){NO_SYS.add(seat.model);return callModel(seat,system,user,onDelta,signal,onStatus,imgs)}
     }
     if(!res.ok)await fail(res,seat);
     await readSSE(res,j=>{if(j.error)throw new Error(j.error.message||'stream error');for(const part of j.candidates?.[0]?.content?.parts||[]){if(part.text&&!part.thought)onDelta(part.text)}});
   }else if(p==='local'){
     const eng=await localEngine(seat.model,onStatus);
     const stop=()=>{try{eng.interruptGenerate()}catch{}};signal?.addEventListener('abort',stop);
-    try{const it=await eng.chat.completions.create({stream:true,messages:[{role:'system',content:system},{role:'user',content:user}]});
+    try{const it=await eng.chat.completions.create({stream:true,messages:[{role:'system',content:system},{role:'user',content:imgs?user+NO_VISION_NOTE():user}]});
       for await(const c of it){const d=c.choices?.[0]?.delta?.content;if(d)onDelta(d)}}
     finally{signal?.removeEventListener('abort',stop)}
   }
@@ -395,6 +415,59 @@ async function listModels(p){
   return ids.sort().reverse().sort((a,b)=>rank(a)-rank(b));
 }
 
+/* ───────── attachments ───────── */
+const ATT=new Map(); // attachment id -> image data URL or extracted text (null = missing)
+const MAX_ATT=4, MAX_TEXT=60000, MAX_IMGS_PER_CALL=4;
+const PDFJS_URL='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js', PDFJS_WORKER='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const IDB={p:null,
+  open(){return this.p??=new Promise((res,rej)=>{const r=indexedDB.open('council-att',1);r.onupgradeneeded=()=>r.result.createObjectStore('a');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})},
+  async put(k,v){try{const db=await this.open();await new Promise((res,rej)=>{const t=db.transaction('a','readwrite');t.objectStore('a').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)});return true}catch{toast('Could not store the attachment on this phone.');return false}},
+  async get(k){try{const db=await this.open();return await new Promise((res,rej)=>{const r=db.transaction('a').objectStore('a').get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}catch{return undefined}},
+  async del(k){try{const db=await this.open();db.transaction('a','readwrite').objectStore('a').delete(k)}catch{}}};
+async function ensureAtts(room){const need=[];for(const m of room?.messages||[])for(const a of m.atts||[])if(!ATT.has(a.id))need.push(a);if(!need.length)return false;await Promise.all(need.map(async a=>ATT.set(a.id,(await IDB.get(a.id))??null)));return true}
+const fmtSize=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':n>=1024?Math.round(n/1024)+' KB':(n||0)+' B';
+const TEXT_EXT=/\.(txt|md|markdown|csv|tsv|json|xml|html?|py|js|ts|yaml|yml|log)$/i;
+let pending=[];
+async function shrinkImage(f){
+  const url=URL.createObjectURL(f);
+  try{
+    const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error("this image format can't be opened here"));i.src=url});
+    const sc=Math.min(1,1536/Math.max(img.naturalWidth,img.naturalHeight));const w=Math.max(1,Math.round(img.naturalWidth*sc)),h=Math.max(1,Math.round(img.naturalHeight*sc));
+    const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(img,0,0,w,h);
+    return c.toDataURL('image/jpeg',0.85);
+  }finally{URL.revokeObjectURL(url)}
+}
+let pdfjs=null;
+async function pdfText(f){
+  if(!pdfjs){await new Promise((res,rej)=>{const s=document.createElement('script');s.src=PDFJS_URL;s.onload=res;s.onerror=()=>rej(new Error('the PDF reader could not load — are you offline?'));document.head.appendChild(s)});pdfjs=window.pdfjsLib;pdfjs.GlobalWorkerOptions.workerSrc=PDFJS_WORKER}
+  const doc=await pdfjs.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;const out=[];let len=0;
+  for(let n=1;n<=doc.numPages&&len<MAX_TEXT;n++){const pg=await doc.getPage(n);const tc=await pg.getTextContent();const t=`[page ${n}]\n`+tc.items.map(i=>i.str+(i.hasEOL?'\n':' ')).join('').trim();out.push(t);len+=t.length}
+  return {text:out.join('\n\n'),pages:doc.numPages};
+}
+async function addFiles(files){
+  for(const f of files){
+    if(pending.length>=MAX_ATT){toast(`Up to ${MAX_ATT} attachments per message.`);break}
+    const id=uid();
+    try{
+      if(f.type.startsWith('image/')||/\.(heic|heif|jpe?g|png|gif|webp)$/i.test(f.name)){
+        const url=await shrinkImage(f);ATT.set(id,url);pending.push({id,kind:'image',name:f.name||'photo.jpg',size:Math.round((url.length-23)*0.75)});
+      }else if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){
+        toast(`Reading ${f.name}…`,8000);const {text,pages}=await pdfText(f);const t=text.slice(0,MAX_TEXT);ATT.set(id,t);
+        pending.push({id,kind:'file',ext:'PDF',name:f.name,size:f.size,pages,trunc:text.length>MAX_TEXT,empty:!text.replace(/\[page \d+\]/g,'').trim()});
+        toast(!text.replace(/\[page \d+\]/g,'').trim()?`${f.name} has no readable text (it may be a scan) — try sending photos of the pages instead.`:`${f.name}: ${pages} page${pages>1?'s':''} read.`,4500);
+      }else if(f.type.startsWith('text/')||f.type==='application/json'||TEXT_EXT.test(f.name)){
+        const text=await f.text();ATT.set(id,text.slice(0,MAX_TEXT));pending.push({id,kind:'file',ext:(f.name.split('.').pop()||'TXT').toUpperCase().slice(0,4),name:f.name,size:f.size,trunc:text.length>MAX_TEXT});
+      }else toast(`${f.name}: this file type isn't supported yet. Photos, PDFs and text files work.`,4500);
+    }catch(e){toast(`Couldn't read ${f.name}: ${e.message||e}`,4500)}
+  }
+  drawTray();
+}
+function drawTray(){
+  $('#tray').innerHTML=pending.map(a=>`<div class="pend-att">${a.kind==='image'?`<img src="${ATT.get(a.id)}" alt="">`:`<span class="fchip" style="border:0;padding:0"><b>${esc(a.ext||'FILE')}</b></span>`}<span>${esc(a.name)}</span><button class="x" data-unpend="${a.id}" aria-label="Remove ${esc(a.name)}">×</button></div>`).join('');
+}
+function imagesIn(msgs){const out=[];for(const m of msgs)for(const a of m.atts||[])if(a.kind==='image'&&ATT.get(a.id))out.push({n:a.n,name:a.name,url:ATT.get(a.id)});return out.slice(-MAX_IMGS_PER_CALL)}
+const NO_VISION_NOTE=()=>`\n\n(Note: ${S.userName} shared image(s) in this room, but you can't view images. Say so if they matter to your answer.)`;
+
 /* ───────── run state ───────── */
 let busy=false,ctrl=null;
 function setBusy(b){busy=b;const s=$('#send');s.classList.toggle('stop',b);s.setAttribute('aria-label',b?'Stop':'Send');
@@ -406,12 +479,13 @@ const RETRY_WAITS=[4,10,20];
 const sleep=(ms,sig)=>new Promise((res,rej)=>{if(sig?.aborted)return rej(new DOMException('Aborted','AbortError'));const t=setTimeout(res,ms);sig?.addEventListener('abort',()=>{clearTimeout(t);rej(new DOMException('Aborted','AbortError'))},{once:true})});
 async function speak(room,seat,msg,build){
   msg.text='';msg.err=null;msg.pending=true;msg.status='';msg.model=seat.model;draw(msg.id,true);
-  const {system,user}=build();
+  const built=build();const system=built.system;let user=built.user,imgs=built.imgs&&built.imgs.length?built.imgs:null;
   try{
     for(let attempt=0;;attempt++){
-      try{await callModel(seat,system,user,d=>{msg.text+=d;msg.status='';draw(msg.id)},ctrl?.signal,st=>{msg.status=st;draw(msg.id)});break}
+      try{await callModel(seat,system,user,d=>{msg.text+=d;msg.status='';draw(msg.id)},ctrl?.signal,st=>{msg.status=st;draw(msg.id)},imgs);break}
       catch(e){
         if(ctrl?.signal.aborted||e.name==='AbortError')throw e;
+        if(imgs&&!msg.text&&[400,404,415,422].includes(e.status)){imgs=null;user+=NO_VISION_NOTE();msg.noVision=true;attempt--;continue}
         const transient=[429,500,502,503,504].includes(e.status)||e instanceof TypeError;
         if(!transient||msg.text||attempt>=RETRY_WAITS.length)throw e;
         for(let t=RETRY_WAITS[attempt];t>0;t--){
@@ -447,7 +521,7 @@ async function runChat(room,targets,floor,direct){
       const ask=floor
         ?`${S.userName} has opened the floor for the members to talk among themselves. It's your turn, ${seat.name}: respond to the most recent points from the other members — challenge, build or concede, naming who you're answering. Usually 40–140 words. If you genuinely have nothing to add, say so in one line.`
         :`${direct?`${S.userName} addressed you directly, ${seat.name}. Answer them.`:`It's your turn, ${seat.name}. Reply to ${S.userName}'s latest message.`} If other members have already replied this turn, react to what they actually said — agree, push back or build on it, naming who you're answering — and don't repeat points already made. Keep casual messages casual (a sentence or two); for real questions usually 40–160 words unless ${S.userName} asks for depth.`;
-      return {system:persona(seat),user:`Room transcript so far:\n\n${transcript(room.messages.slice(0,idx),limitFor(seat))}\n\n---\n${ask}`};
+      return {system:persona(seat),user:`Room transcript so far:\n\n${transcript(room.messages.slice(0,idx),limitFor(seat))}\n\n---\n${ask}`,imgs:imagesIn(room.messages.slice(0,idx))};
     });
   }
 }
@@ -460,11 +534,12 @@ async function runCouncil(room,q){
   const tg=(s,r)=>`${codes[s.id]}·${n>1?n+'-':''}${ROMAN[r]}`;
   const qIdx=room.messages.length; // question already pushed before this index
   const prior=transcript(room.messages.slice(0,qIdx-1),40000);
+  const qx=(q||'(see the attachments)')+attText(room.messages[qIdx-1]);const qImgs=imagesIn(room.messages.slice(0,qIdx));
   mk(room,{kind:'divider',who:'sys',text:`Session ${n} · Round I — sealed opening statements`,sess});
   const r1=seats.map(s=>mk(room,{who:s.id,name:s.name,kind:'statement',round:1,tag:tg(s,1),sess}));
   drawAll();
   await Promise.all(seats.map((s,i)=>speak(room,s,r1[i],()=>({system:persona(s),
-    user:`${prior!=='(nothing has been said yet)'?`Earlier conversation in this room, for context:\n\n${prior}\n\n---\n`:''}The council is now in formal session.\nROUND I — sealed opening statements. You have NOT seen the other members' statements and they have not seen yours.\n\nThe question before the council, from ${S.userName}:\n${q}\n\nGive your own position in 120–220 words. Commit to a position, say how confident you are, and flag what you cannot ground. Your docket tag is [${r1[i].tag}].`}))));
+    user:`${prior!=='(nothing has been said yet)'?`Earlier conversation in this room, for context:\n\n${prior}\n\n---\n`:''}The council is now in formal session.\nROUND I — sealed opening statements. You have NOT seen the other members' statements and they have not seen yours.\n\nThe question before the council, from ${S.userName}:\n${qx}\n\nGive your own position in 120–220 words. Commit to a position, say how confident you are, and flag what you cannot ground. Your docket tag is [${r1[i].tag}].`,imgs:qImgs}))));
   const live=r1.filter(m=>!m.err);
   if(ctrl.signal.aborted||!live.length)return;
   const r1Text=live.map(m=>`[${m.tag}] ${m.name} (${seatById(m.who)?.role||''}):\n${stripThink(m.text)}`).join('\n\n');
@@ -473,7 +548,7 @@ async function runCouncil(room,q){
   const r2=s2.map(s=>mk(room,{who:s.id,name:s.name,kind:'cross',round:2,tag:tg(s,2),sess}));
   drawAll();
   await Promise.all(s2.map((s,i)=>speak(room,s,r2[i],()=>({system:persona(s),
-    user:`The question before the council, from ${S.userName}:\n${q}\n\nROUND I statements (all members can now see them):\n\n${r1Text}\n\n---\nROUND II — cross-examination. Challenge the one or two claims by OTHER members you find weakest, citing their docket tags in square brackets like [${live.find(m=>m.who!==s.id)?.tag||'GPT·I'}]. Concede anything they got right. End with your revised position and confidence. 100–200 words. Your docket tag is [${r2[i].tag}].`}))));
+    user:`The question before the council, from ${S.userName}:\n${qx}\n\nROUND I statements (all members can now see them):\n\n${r1Text}\n\n---\nROUND II — cross-examination. Challenge the one or two claims by OTHER members you find weakest, citing their docket tags in square brackets like [${live.find(m=>m.who!==s.id)?.tag||'GPT·I'}]. Concede anything they got right. End with your revised position and confidence. 100–200 words. Your docket tag is [${r2[i].tag}].`,imgs:qImgs}))));
   if(ctrl.signal.aborted)return;
   const all=[...live,...r2.filter(m=>!m.err)];
   const chair=(seatById(S.chair)&&ready(seatById(S.chair))&&seatById(S.chair))||seats[0];
@@ -482,7 +557,7 @@ async function runCouncil(room,q){
   drawAll();
   const docket=all.map(m=>`[${m.tag}] ${m.name} (${seatById(m.who)?.role||''}), round ${ROMAN[m.round]}:\n${stripThink(m.text)}`).join('\n\n');
   await speak(room,chair,v,()=>({system:`You are the Chair of a private council of AI models convened by ${S.userName}. You are ${chair.name}, but as Chair you rule neutrally on the record, giving no extra weight to your own statements. Return ONLY a JSON object, no prose before or after, no code fences.`,
-    user:`The question before the council:\n${q}\n\nThe full docket:\n\n${docket}\n\n---\nWrite the ruling as JSON with exactly these keys:\n{"ruling":"2–5 sentences that directly answer the question, citing docket tags inline like [${all[0].tag}]",\n"confidence":0-100,\n"consensus":["point all or most members accept, with tags"],\n"disputes":[{"issue":"…","positions":[{"member":"name","stance":"… with tag"}],"chair":"how you resolve it, or why it stays open"}],\n"dissent":"the strongest surviving minority view with its tag, or empty string",\n"next_test":"the cheapest piece of evidence or test that would change this ruling"}\nEvery claim must cite at least one docket tag, and only these tags exist: ${all.map(m=>'['+m.tag+']').join(' ')}.`}));
+    user:`The question before the council:\n${qx}\n\nThe full docket:\n\n${docket}\n\n---\nWrite the ruling as JSON with exactly these keys:\n{"ruling":"2–5 sentences that directly answer the question, citing docket tags inline like [${all[0].tag}]",\n"confidence":0-100,\n"consensus":["point all or most members accept, with tags"],\n"disputes":[{"issue":"…","positions":[{"member":"name","stance":"… with tag"}],"chair":"how you resolve it, or why it stays open"}],\n"dissent":"the strongest surviving minority view with its tag, or empty string",\n"next_test":"the cheapest piece of evidence or test that would change this ruling"}\nEvery claim must cite at least one docket tag, and only these tags exist: ${all.map(m=>'['+m.tag+']').join(' ')}.`,imgs:qImgs}));
 }
 function finishVerdict(m){
   if(m.err)return;const t=stripThink(m.text);const a=t.indexOf('{'),b=t.lastIndexOf('}');
@@ -493,13 +568,18 @@ function finishVerdict(m){
 /* send */
 async function send(){
   if(busy){ctrl?.abort();return}
-  const text=$('#inp').value.trim();if(!text)return;
+  const text=$('#inp').value.trim();if(!text&&!pending.length)return;
   const room=ensureRoom();
+  const atts=pending.map(a=>Object.assign({},a,a.kind==='image'?{n:(room.imgN=(room.imgN||0)+1)}:{}));
+  pending=[];drawTray();
   $('#inp').value='';grow();
-  mk(room,{who:'user',name:S.userName,text,kind:S.mode==='council'?'question':'chat'});
-  room.updated=Date.now();saveRooms();drawAll();toBottom(true);
   ctrl=new AbortController();setBusy(true);
+  mk(room,Object.assign({who:'user',name:S.userName,text,kind:S.mode==='council'?'question':'chat'},atts.length?{atts}:{}));
+  room.updated=Date.now();saveRooms();drawAll();toBottom(true);
   try{
+    for(const a of atts)await IDB.put(a.id,ATT.get(a.id));
+    await ensureAtts(room);
+    if(ctrl.signal.aborted)return;
     if(S.mode==='council')await runCouncil(room,text);
     else{const m=mentioned(text);await runChat(room,m.length?m:rotated(room,active()),false,m.length>0)}
   }finally{setBusy(false);ctrl=null;drawAll();saveRooms(true);autoSave(room)}
@@ -507,15 +587,16 @@ async function send(){
 async function letThemTalk(){
   if(busy)return;const room=ensureRoom();
   if(!room.messages.some(m=>m.who!=='user'&&m.text)){toast('Say something first — then let them talk.');return}
+  await ensureAtts(room);
   ctrl=new AbortController();setBusy(true);
   try{await runChat(room,rotated(room,active()),true)}finally{setBusy(false);ctrl=null;drawAll();saveRooms(true);autoSave(room)}
 }
 async function retry(id){
-  if(busy)return;const room=cur();const m=room?.messages.find(x=>x.id===id);if(!m)return;const seat=seatById(m.who);
+  if(busy)return;const room=cur();const m=room?.messages.find(x=>x.id===id);if(!m)return;const seat=seatById(m.who);await ensureAtts(room);
   if(!seat){toast('That seat no longer exists.');return}
   if(m.kind!=='chat'){toast('Council rounds can\'t be retried one by one — ask the question again.');return}
   ctrl=new AbortController();setBusy(true);
-  try{await speak(room,seat,m,()=>{const idx=room.messages.indexOf(m);return{system:persona(seat),user:`Room transcript so far:\n\n${transcript(room.messages.slice(0,idx),limitFor(seat))}\n\n---\nIt's your turn, ${seat.name}. Reply to ${S.userName}'s latest message, reacting only to what has actually been said. Keep casual messages casual; for real questions usually 40–160 words.`}})}
+  try{await speak(room,seat,m,()=>{const idx=room.messages.indexOf(m);return{system:persona(seat),user:`Room transcript so far:\n\n${transcript(room.messages.slice(0,idx),limitFor(seat))}\n\n---\nIt's your turn, ${seat.name}. Reply to ${S.userName}'s latest message, reacting only to what has actually been said. Keep casual messages casual; for real questions usually 40–160 words.`,imgs:imagesIn(room.messages.slice(0,idx))}})}
   finally{setBusy(false);ctrl=null;saveRooms(true);autoSave(room)}
 }
 function needKeys(){toast('No council member is ready — add an API key in Settings.');openSettings()}
@@ -523,12 +604,13 @@ function needKeys(){toast('No council member is ready — add an API key in Sett
 /* ───────── GitHub (Omnibrain) ───────── */
 function b64(s){const bytes=new TextEncoder().encode(s);let bin='';for(let i=0;i<bytes.length;i+=0x8000)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));return btoa(bin)}
 function slug(s){return(s||'room').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g,'').trim().replace(/\s+/g,'-').slice(0,40)||'room'}
+function attFile(r,a){return `${r.id.slice(0,6)}-${a.id}${a.kind==='image'?'.jpg':'-'+slug(a.name)+'.txt'}`}
 function roomMarkdown(r){
   const seatsUsed=[...new Set(r.messages.filter(m=>seatById(m.who)).map(m=>m.who))].map(seatById);
   let s=`# ${roomTitle(r)}\n\n- Date: ${new Date(r.created).toISOString().slice(0,10)}\n- Convened by: ${S.userName}\n- Members: ${seatsUsed.map(x=>`${x.name} (${x.provider}/${x.model}) — ${x.role}`).join('; ')||'—'}\n- App: The Council ${VERSION}\n\n---\n\n`;
   for(const m of r.messages){
     if(m.kind==='divider'){s+=`## ${m.text}\n\n`;continue}
-    if(m.who==='user'){s+=`**${S.userName}:** ${m.text}\n\n`;continue}
+    if(m.who==='user'){s+=`**${S.userName}:** ${m.text||''}\n\n`;for(const a of m.atts||[])s+=a.kind==='image'?`![Image ${a.n}: ${a.name}](attachments/${attFile(r,a)})\n\n`:`Attached: [${a.name}](attachments/${attFile(r,a)})${a.pages?` (${a.pages} pages)`:''}${a.empty?' — no readable text':''}\n\n`;continue}
     if(m.kind==='verdict'){const v=m.verdict;
       if(!v){s+=`### Chair (${m.name})\n\n${m.err?'_(failed: '+m.err+')_':stripThink(m.text)}\n\n`;continue}
       s+=`### Chair's ruling — ${m.name} presiding (confidence ${v.confidence??'?'}%)\n\n${v.ruling}\n\n`;
@@ -553,6 +635,12 @@ async function ghSave(room,manual){
   const url=ghURL(room.ghPath),branch=g.branch||'main';
   ghState[room.id]='saving';drawHint();
   try{
+    await ensureAtts(room);
+    for(const m of room.messages)for(const a of m.atts||[]){
+      if(a.gh)continue;const v=ATT.get(a.id);if(v==null)continue;
+      const r1=await fetch(ghURL(`${dir?dir+'/':''}attachments/${attFile(room,a)}`),{method:'PUT',headers:ghHeaders(),body:JSON.stringify({message:`council attachment: ${a.name}`,content:a.kind==='image'?v.slice(v.indexOf(',')+1):b64(v),branch})});
+      if(r1.ok||r1.status===422){a.gh=true;saveRooms()}
+    }
     const body={message:`council: ${roomTitle(room)}`,content:b64(roomMarkdown(room)),branch};
     if(room.ghSha)body.sha=room.ghSha;
     let res=await fetch(url,{method:'PUT',headers:ghHeaders(),body:JSON.stringify(body)});
@@ -583,14 +671,17 @@ function initials(seat){const n=seat?.name||'?';const clash=S.seats.some(o=>o!==
 function avatar(seat,extra=''){return `<div class="av ${extra}" style="--c:${esc(seat?.color||'#777')}" aria-hidden="true">${esc(initials(seat))}</div>`}
 function msgHTML(m){
   if(m.kind==='divider')return `<div class="divider" data-id="${m.id}">${esc(m.text)}</div>`;
-  if(m.who==='user')return `<div class="msg u" data-id="${m.id}"><div class="bub"><div class="meta"><b>${esc(S.userName)}</b>${m.kind==='question'?'<span class="role">put to the council</span>':''}</div><div class="body">${md(m.text)}</div></div></div>`;
+  if(m.who==='user'){
+    const atts=(m.atts||[]).map(a=>a.kind==='image'?`<button class="thumb" data-view="${a.id}" aria-label="View image ${a.n}">${ATT.get(a.id)?`<img src="${ATT.get(a.id)}" alt="">`:''}<i>Image ${a.n}</i></button>`:`<span class="fchip"><b>${esc(a.ext||'FILE')}</b>${esc(a.name)}<small>${a.pages?a.pages+' pp · ':''}${fmtSize(a.size)}${a.empty?' · no readable text':''}</small></span>`).join('');
+    return `<div class="msg u" data-id="${m.id}"><div class="bub"><div class="meta"><b>${esc(S.userName)}</b>${m.kind==='question'?'<span class="role">put to the council</span>':''}</div>${m.text?`<div class="body">${md(m.text)}</div>`:''}${atts?`<div class="atts">${atts}</div>`:''}</div></div>`;}
   const seat=seatById(m.who)||{name:m.name,color:'#888',role:''};
   if(m.kind==='verdict')return verdictHTML(m,seat);
+  const nv=m.noVision&&!m.pending?`<div class="meta" style="margin:6px 0 0"><span class="role">couldn't see the image(s) — this model is text-only</span></div>`:'';
   const shown=stripThink(m.text);
   let body=m.status?`<p class="thinking">${esc(m.status)}</p>`:(shown?md(shown):(m.pending?`<p class="thinking">${m.kind==='statement'?'drafting a sealed statement…':'thinking…'}</p>`:''));
   if(m.pending&&shown)body=body.replace(/<\/(p|li)>((?:<\/[uo]l>)?)$/,'<span class="pend"></span></$1>$2');
   const err=m.err?`<div class="err"><span>${esc(m.err)}</span>${m.kind==='chat'&&!m.stopped?`<button data-retry="${m.id}">Retry</button>`:''}</div>`:'';
-  return `<div class="msg" data-id="${m.id}" data-sess="${esc(m.sess||'')}" style="--c:${esc(seat.color)}">${avatar(seat)}<div class="bub"><div class="meta"><b>${esc(m.name)}</b><span class="role">${esc(seat.role||'')}</span>${m.tag?`<span class="tag">${esc(m.tag)}</span>`:''}</div><div class="body">${body}</div>${err}</div></div>`;
+  return `<div class="msg" data-id="${m.id}" data-sess="${esc(m.sess||'')}" style="--c:${esc(seat.color)}">${avatar(seat)}<div class="bub"><div class="meta"><b>${esc(m.name)}</b><span class="role">${esc(seat.role||'')}</span>${m.tag?`<span class="tag">${esc(m.tag)}</span>`:''}</div><div class="body">${body}</div>${nv}${err}</div></div>`;
 }
 function verdictHTML(m,seat){
   const head=`<div class="vh"><h3 class="serif">The Chair's ruling</h3><span class="by">${esc(m.name)} presiding</span></div>`;
@@ -628,6 +719,7 @@ function heroHTML(){
 }
 function drawAll(){
   const r=ensureRoom();const stick=nearBottom();
+  if(r.messages.some(m=>(m.atts||[]).some(a=>!ATT.has(a.id))))ensureAtts(r).then(ch=>{if(ch&&cur()===r)drawAll()});
   list.innerHTML=r.messages.length?r.messages.map(msgHTML).join(''):heroHTML();
   $('#title b').textContent=roomTitle(r);
   $('#title small').textContent=`${active().length} members · ${S.mode==='council'?'council session':'open chat'}`;
@@ -706,7 +798,7 @@ sheet.addEventListener('change',e=>{const t=e.target;if(t.dataset.act==='import'
 function openSeatsKeep(i){openSeats();const d=sheet.querySelectorAll('details')[i];if(d){d.open=true;d.scrollIntoView({block:'nearest'})}}
 sheet.addEventListener('click',async e=>{const b=e.target.closest('button,[data-room]');if(!b)return;
   if(b.dataset.room){curId=b.dataset.room;saveRooms(true);closeSheet();toBottom(true);return}
-  if(b.dataset.delroom){const r=rooms.find(x=>x.id===b.dataset.delroom);if(r&&confirm(`Delete "${roomTitle(r)}" from this phone? (Any copy on GitHub stays.)`)){rooms=rooms.filter(x=>x!==r);if(curId===r.id)curId=rooms[0]?.id||null;saveRooms(true);openRooms()}return}
+  if(b.dataset.delroom){const r=rooms.find(x=>x.id===b.dataset.delroom);if(r&&confirm(`Delete "${roomTitle(r)}" from this phone? (Any copy on GitHub stays.)`)){for(const m of r.messages)for(const a of m.atts||[]){IDB.del(a.id);ATT.delete(a.id)}rooms=rooms.filter(x=>x!==r);if(curId===r.id)curId=rooms[0]?.id||null;saveRooms(true);openRooms()}return}
   if(b.dataset.show){const inp=sheet.querySelector(`[data-key="${b.dataset.show}"]`);inp.type=inp.type==='password'?'text':'password';b.textContent=inp.type==='password'?'Show':'Hide';return}
   if(b.dataset.pick){const i=+b.dataset.pick;S.seats[i].model=b.dataset.model;saveS();toast(`${S.seats[i].name} now uses ${b.dataset.model}`);openSeatsKeep(i);return}
   if(b.dataset.models){const i=+b.dataset.models,s=S.seats[i];b.textContent='…';try{const ids=await listModels(s.provider);sheet.querySelector('#ml'+i).innerHTML=ids.map(x=>`<option value="${esc(x)}">`).join('');const pk=sheet.querySelector('#pk'+i);pk.innerHTML=ids.length?`<span class="lab">Tap a model (${ids.length}):</span>`+ids.map(x=>`<button data-pick="${i}" data-model="${esc(x)}" ${x===s.model?'aria-pressed="true"':''}>${esc(x)}</button>`).join(''):'<span class="lab">No chat models found for this key.</span>'}catch(err){toast('Could not list models: '+err.message,4500)}b.textContent='List';return}
@@ -735,6 +827,9 @@ function grow(){inp.style.height='auto';inp.style.height=Math.min(inp.scrollHeig
 inp.addEventListener('input',grow);
 inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();send()}});
 $('#send').addEventListener('click',send);
+$('#attach').addEventListener('click',()=>$('#file').click());
+$('#file').addEventListener('change',async e=>{const f=[...e.target.files];e.target.value='';if(f.length)await addFiles(f)});
+$('#tray').addEventListener('click',e=>{const b=e.target.closest('[data-unpend]');if(b){pending=pending.filter(a=>a.id!==b.dataset.unpend);ATT.delete(b.dataset.unpend);drawTray()}});
 $('#talk').addEventListener('click',letThemTalk);
 $('#roomsBtn').addEventListener('click',openRooms);
 $('#setBtn').addEventListener('click',openSettings);
@@ -750,6 +845,7 @@ list.addEventListener('click',e=>{
     const el=m&&list.querySelector(`[data-id="${m.id}"]`);if(el){el.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}return}
   const rb=e.target.closest('[data-retry]');if(rb){retry(rb.dataset.retry);return}
   const sg=e.target.closest('[data-sugg]');if(sg){inp.value=sg.dataset.sugg;grow();inp.focus();return}
+  const vw=e.target.closest('[data-view]');if(vw){const u=ATT.get(vw.dataset.view);if(u)openSheet(`<div class="viewer"><img src="${u}" alt=""></div>`);return}
   const ac=e.target.closest('[data-act="settings"]');if(ac)openSettings();
 });
 window.addEventListener('beforeunload',()=>saveRooms(true));

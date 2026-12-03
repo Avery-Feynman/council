@@ -8,6 +8,7 @@ A private chat room on your phone where you, ChatGPT, Claude, Gemini, Grok, Mist
   2. Cross-examination, citing each other's docket tags.
   3. A ruling from the Chair with a confidence level, consensus points, open disputes, a recorded dissent, and tappable receipts like `CLA·I`.
 - **Seats.** Every seat has its own model and a charter you can edit. The defaults are Empiricist, Systems Analyst, Pragmatist, Contrarian, Historian and Ethicist. You can add, remove or re-power seats.
+- **Photos and files.** Tap the paperclip to attach up to 4 photos, PDFs or text files per message. Members that can see images get the photos; text-only members are told an image was shared. PDF text is read on the phone; scanned PDFs have no text, so send photos of the pages instead.
 - **GitHub.** After every turn, each room is saved as Markdown to your repo (Omnibrain).
 - **Privacy.** Everything stays on the phone: rooms, keys and settings. Each API key is sent only to its own company, and there is no server in between.
 - **On-device seat (experimental).** A small open model can run on the phone itself through WebGPU.
@@ -44,7 +45,7 @@ The app is a set of static files. It has to be served over https once so your ph
    - **Folder:** `council` by default
 3. Tap **Test connection**.
 
-Each room becomes one file, such as `council/2026-12-03-solar-phasing-ab12cd.md`. It's updated after every turn, so the git history shows how the debate unfolded. Council rulings also include the verdict as a JSON block, so other agents can parse it.
+Each room becomes one file, such as `council/2026-12-03-solar-phasing-ab12cd.md`. It's updated after every turn, so the git history shows how the debate unfolded. Council rulings also include the verdict as a JSON block, so other agents can parse it. Attachments are saved next to it in `council/attachments/`: photos as JPEGs, documents as the extracted text.
 
 ## Notes
 
