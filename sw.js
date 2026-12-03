@@ -1,6 +1,6 @@
 // The Council — offline shell. Only this app's own files are cached;
 // calls to AI providers and GitHub always go straight to the network.
-const CACHE = 'council-v1.0.0';
+const CACHE = 'council-v1.0.1';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png'];
 
 self.addEventListener('install', (e) => {

@@ -200,7 +200,7 @@ footer{background:var(--bg2);border-top:1px solid var(--line);padding:8px 10px c
 <script type="module">
 {
 /* ───────── constants ───────── */
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const PROV = {
   openai:   {label:'OpenAI', def:'gpt-6.2-sol', keyHelp:'platform.openai.com → API keys'},
   anthropic:{label:'Anthropic', def:'claude-sonnet-5-5', keyHelp:'console.anthropic.com → API keys'},
@@ -300,11 +300,12 @@ const limitFor = seat => seat.provider==='local'?5000:60000;
 async function fail(res,seat){
   let t='';try{t=await res.text()}catch{}
   let m=t;try{const j=JSON.parse(t);m=j.error?.message||j.message||(typeof j.error==='string'?j.error:t)}catch{}
-  const p=PROV[seat.provider].label;
-  if(res.status===401||res.status===403)throw new Error(`${p} rejected the API key (${res.status}). Check it in Settings. ${m.slice(0,160)}`);
-  if(res.status===404)throw new Error(`${p} doesn't know the model "${seat.model}". Change it under Seats. ${m.slice(0,160)}`);
-  if(res.status===429)throw new Error(`${p} rate limit or quota reached (429). ${m.slice(0,200)}`);
-  throw new Error(`${p} error ${res.status}: ${m.slice(0,260)||res.statusText}`);
+  const p=PROV[seat.provider].label;const E=t=>Object.assign(new Error(t),{status:res.status});
+  if(res.status===401||res.status===403)throw E(`${p} rejected the API key (${res.status}). Check it in Settings. ${m.slice(0,160)}`);
+  if(res.status===404)throw E(`${p} doesn't know the model "${seat.model}". Change it under Seats. ${m.slice(0,160)}`);
+  if(res.status===429)throw E(`${p} rate limit or quota reached (429). ${m.slice(0,200)}`);
+  if(res.status>=500)throw E(`${p} is overloaded right now (${res.status}). Tap Retry in a minute, or pick a different model under Seats. ${m.slice(0,160)}`);
+  throw E(`${p} error ${res.status}: ${m.slice(0,260)||res.statusText}`);
 }
 async function readSSE(res,onData){
   const rd=res.body.getReader(),dec=new TextDecoder();let buf='';
@@ -374,11 +375,25 @@ function setBusy(b){busy=b;const s=$('#send');s.classList.toggle('stop',b);s.set
   $('#talk').disabled=b;}
 
 /* speak: stream one member's message into msg */
+const RETRY_WAITS=[4,10,20];
+const sleep=(ms,sig)=>new Promise((res,rej)=>{if(sig?.aborted)return rej(new DOMException('Aborted','AbortError'));const t=setTimeout(res,ms);sig?.addEventListener('abort',()=>{clearTimeout(t);rej(new DOMException('Aborted','AbortError'))},{once:true})});
 async function speak(room,seat,msg,build){
   msg.text='';msg.err=null;msg.pending=true;msg.status='';msg.model=seat.model;draw(msg.id,true);
   const {system,user}=build();
   try{
-    await callModel(seat,system,user,d=>{msg.text+=d;msg.status='';draw(msg.id)},ctrl?.signal,st=>{msg.status=st;draw(msg.id)});
+    for(let attempt=0;;attempt++){
+      try{await callModel(seat,system,user,d=>{msg.text+=d;msg.status='';draw(msg.id)},ctrl?.signal,st=>{msg.status=st;draw(msg.id)});break}
+      catch(e){
+        if(ctrl?.signal.aborted||e.name==='AbortError')throw e;
+        const transient=[429,500,502,503,504].includes(e.status)||e instanceof TypeError;
+        if(!transient||msg.text||attempt>=RETRY_WAITS.length)throw e;
+        for(let t=RETRY_WAITS[attempt];t>0;t--){
+          msg.status=`${PROV[seat.provider].label} is busy${e.status?' ('+e.status+')':''} — retrying in ${t}s… (try ${attempt+2} of ${RETRY_WAITS.length+1})`;draw(msg.id);
+          await sleep(1000,ctrl?.signal);
+        }
+        msg.status='';draw(msg.id);
+      }
+    }
     if(msg.kind!=='verdict')msg.text=cleanReply(msg.text,seat);
     if(!msg.text.trim()&&msg.kind!=='verdict')msg.err=`${seat.name} returned an empty reply.`;
   }catch(e){
@@ -598,10 +613,10 @@ function drawAll(){
 }
 const pendingDraw=new Set();let rafOn=false;
 function draw(id,now){pendingDraw.add(id);if(now)return flush();if(!rafOn){rafOn=true;requestAnimationFrame(flush)}}
-function flush(){rafOn=false;const r=cur();if(!r)return;const stick=nearBottom();
+function flush(){rafOn=false;const r=cur();if(!r)return;const stick=nearBottom();let missing=false;
   for(const id of pendingDraw){const m=r.messages.find(x=>x.id===id);const el=list.querySelector(`[data-id="${id}"]`);
-    if(!m||!el){continue}const t=document.createElement('div');t.innerHTML=msgHTML(m);el.replaceWith(t.firstElementChild)}
-  pendingDraw.clear();if(stick)toBottom(true)}
+    if(!m)continue;if(!el){missing=true;continue}const t=document.createElement('div');t.innerHTML=msgHTML(m);el.replaceWith(t.firstElementChild)}
+  pendingDraw.clear();if(missing)drawAll();if(stick)toBottom(true)}
 function drawHint(){const r=cur();const st=r&&ghState[r.id];let h='';
   if(S.gh.token&&S.gh.repo&&S.gh.auto){if(st==='saving')h='Saving to GitHub…';else if(st==='ok'||(!st&&r?.ghSaved))h=`Saved to ${S.gh.repo} ✓`;else if(st?.startsWith('err:'))h='GitHub save failed — '+st.slice(4)}
   $('#hint').textContent=h;}
