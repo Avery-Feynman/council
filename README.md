@@ -9,6 +9,13 @@ A private chat room on your phone where you, ChatGPT, Claude, Gemini, Grok, Mist
   3. A ruling from the Chair with a confidence level, consensus points, open disputes, a recorded dissent, and tappable receipts like `CLA·I`.
 - **Seats.** Every seat has its own model and a charter you can edit. The defaults are Empiricist, Systems Analyst, Pragmatist, Contrarian, Historian and Ethicist. You can add, remove or re-power seats.
 - **Photos and files.** Tap the paperclip to attach up to 4 photos, PDFs or text files per message. Members that can see images get the photos; text-only members are told an image was shared. PDF text is read on the phone; scanned PDFs have no text, so send photos of the pages instead.
+- **Answer length.** The `Normal` chip cycles Brief → Normal → Deep, for chat replies, council statements and rulings.
+- **Web research.** Turn on the `Web` chip and Gemini searches Google first, then posts a brief with sources that every member reads. It needs a Gemini key.
+- **About me.** A few lines in Settings that every member reads. Keep private details out.
+- **Omnibrain files.** Tap the room title → *Browse Omnibrain files* to attach up to 5 notes from your repo as background for that room.
+- **Appeals.** Every ruling has *Challenge this ruling*, which runs an appeal round and a new ruling (stands / modified / overturned), and *Ask the dissenter to elaborate*.
+- **Track record.** Rulings log checkable predictions. When they're due, mark them in ☰ → Track record. You get hit rate, calibration and a Brier score, overall and per member, saved to `council/track-record.md`.
+- **Backup models.** If a free OpenRouter model or a Gemini model is unavailable, the app switches to another one and shows "via …" on the reply.
 - **GitHub.** After every turn, each room is saved as Markdown to your repo (Omnibrain).
 - **Privacy.** Everything stays on the phone: rooms, keys and settings. Each API key is sent only to its own company, and there is no server in between.
 - **On-device seat (experimental).** A small open model can run on the phone itself through WebGPU.

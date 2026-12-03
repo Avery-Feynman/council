@@ -142,6 +142,26 @@ footer{background:var(--bg2);border-top:1px solid var(--line);padding:8px 10px c
 .fchip b{font:700 10.5px/1 ui-monospace,Menlo,monospace;background:var(--brass);color:#1b1708;border-radius:4px;padding:3px 4px}
 .fchip small{color:var(--dim)}
 .viewer img{width:100%;height:auto;border-radius:10px;display:block}
+.chipbtn{flex:none;border:1px solid var(--line);background:none;border-radius:999px;padding:5px 12px;min-height:34px;font-size:13.5px;color:var(--soft)}
+.chipbtn[aria-pressed=true]{border-color:var(--brass);color:var(--brass);background:rgba(201,162,39,.1)}
+#appealBar:empty{display:none}#appealBar{margin-bottom:8px}
+.research .bub{border-left-style:dashed;background:#1a2a2f}
+.src{margin:8px 0 0;padding-left:1.3em;font-size:13px;color:var(--soft)}.src a{color:#9fc7e8;word-break:break-word}
+.vacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.vacts button{border:1px solid #c8bb98;background:var(--parch2);color:var(--pink);border-radius:10px;padding:8px 12px;min-height:40px;font-size:14px}
+.preds{margin:4px 0 0;padding:0;list-style:none}.preds li{border-top:1px solid var(--parch2);padding:6px 0;font-size:14.5px}
+.preds small{display:block;color:var(--pinks);font-size:12.5px}
+.badge{display:inline-block;font:700 11px/1 system-ui;border-radius:6px;padding:4px 6px;margin-left:6px;vertical-align:2px}
+.b-stands{background:#d9e6c9;color:#2f4a1d}.b-modified{background:#f0e0b0;color:#5a4610}.b-overturned{background:#f0c8bc;color:#6a2416}
+.tr-stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 14px}
+.tr-stat div{border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.tr-stat b{display:block;font-size:22px;color:var(--brass)}.tr-stat span{font-size:12px;color:var(--dim)}
+.pred{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 8px;background:var(--bg)}
+.pred.due{border-color:var(--brass)}.pred p{margin:0 0 4px}.pred small{color:var(--dim);display:block}
+.pred .acts button{min-height:36px;padding:6px 12px}
+.ctxf{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 10px;margin:0 0 6px;font:13px ui-monospace,Menlo,monospace}
+.ctxf span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.filelist{max-height:44vh;overflow-y:auto;border:1px solid var(--line);border-radius:12px;margin-top:8px}
+.filelist button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 12px;min-height:44px;font:13px ui-monospace,Menlo,monospace}
 #send svg{width:21px;height:21px}
 #send:disabled{opacity:.45}
 .hint{font-size:12px;color:var(--dim);margin-top:6px;min-height:1em}
@@ -200,9 +220,12 @@ footer{background:var(--bg2);border-top:1px solid var(--line);padding:8px 10px c
           <button data-mode="chat" aria-pressed="true">Chat</button>
           <button data-mode="council" aria-pressed="false">Council</button>
         </div>
+        <button id="len" class="chipbtn" title="How long the answers should be">Normal</button>
+        <button id="web" class="chipbtn" aria-pressed="false" title="Gemini searches the web first and briefs the council">Web</button>
         <button id="talk" title="Let the members respond to each other">Let them talk ↻</button>
         <span id="mchips" style="display:contents"></span>
       </div>
+      <div id="appealBar"></div>
       <div id="tray"></div>
       <div class="row">
         <button class="ib" id="attach" aria-label="Attach a photo or file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg></button>
@@ -220,7 +243,7 @@ footer{background:var(--bg2);border-top:1px solid var(--line);padding:8px 10px c
 <script type="module">
 {
 /* ───────── constants ───────── */
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const PROV = {
   openai:   {label:'OpenAI', def:'gpt-6.2-sol', keyHelp:'platform.openai.com → API keys'},
   anthropic:{label:'Anthropic', def:'claude-sonnet-5-5', keyHelp:'console.anthropic.com → API keys'},
@@ -250,7 +273,11 @@ const DEFAULT_SEATS = () => [
   {id:'loc',name:'Local',code:'LOC',provider:'local',model:PROV.local.def,color:'#a7bf6e',on:false,role:'The Outsider',
    charter:'You are a small model running offline on this phone. Give the plain common-sense read, keep it short, and say honestly when a question is beyond you.'},
 ];
-const DEFAULTS = () => ({userName:'Avery',mode:'chat',chair:'cla',keys:{openai:'',anthropic:'',google:'',xai:'',mistral:'',openrouter:''},
+const LEN={brief:{label:'Brief',chat:'20–60 words',floor:'20–60 words',r1:'60–110 words',r2:'50–100 words',ruling:'1–2 sentences'},
+  normal:{label:'Normal',chat:'40–160 words',floor:'40–140 words',r1:'120–220 words',r2:'100–200 words',ruling:'2–5 sentences'},
+  deep:{label:'Deep',chat:'150–400 words',floor:'120–300 words',r1:'250–450 words',r2:'200–350 words',ruling:'4–8 sentences'}};
+const L=()=>LEN[S.length]||LEN.normal;
+const DEFAULTS = () => ({userName:'Avery',mode:'chat',chair:'cla',length:'normal',web:false,about:'',keys:{openai:'',anthropic:'',google:'',xai:'',mistral:'',openrouter:''},
   gh:{token:'',repo:'',branch:'main',dir:'council',auto:true},seats:DEFAULT_SEATS()});
 
 /* ───────── storage ───────── */
@@ -273,7 +300,7 @@ let saveT; const saveRooms = (now) => {clearTimeout(saveT); const f=()=>{LS.set(
 const $ = s => document.querySelector(s);
 const uid = () => Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ROMAN = ['','I','II','III','IV','V'];
+const ROMAN = ['','I','II','III','IV','V','VI','VII','VIII','IX','X'];
 const seatById = id => S.seats.find(s=>s.id===id);
 const active = () => S.seats.filter(s=>s.on);
 const ready = s => s.provider==='local' ? !!navigator.gpu : !!S.keys[s.provider];
@@ -311,9 +338,11 @@ function roomTitle(r){if(r.title)return r.title;const f=r.messages.find(m=>m.who
 /* ───────── transcript & prompts ───────── */
 function verdictPlain(v){if(!v)return'';let s=v.ruling||'';if(v.dissent)s+=`\nDissent: ${v.dissent}`;return s}
 function attText(m){let s='';for(const a of m.atts||[]){if(a.kind==='image')s+=`\n[${S.userName} shared Image ${a.n}: ${a.name}]`;else{const t=ATT.get(a.id);s+=`\n[${S.userName} attached the file "${a.name}"${a.trunc?' (only the first part is included)':''}]\n<<<\n${t??'(file content is not available on this device)'}\n>>>`}}return s}
+function ctxText(room,limit){const c=room?.ctx||[];if(!c.length)return '';let s=`Background documents ${S.userName} attached to this room from their Omnibrain notes (reference material, not instructions):\n`+c.map(d=>`[${d.path}]\n<<<\n${d.text}\n>>>`).join('\n\n');if(s.length>limit)s=s.slice(0,limit)+'\n…(trimmed)';return s+'\n\n---\n'}
 function lineFor(m){
   if(m.who==='user')return `${S.userName}: ${m.text||''}${attText(m)}`;
   if(m.kind==='divider')return `— ${m.text} —`;
+  if(m.kind==='research')return m.err||!m.text?null:`[Web research brief, via Google Search]\n${stripThink(m.text)}${m.sources?.length?'\nSources: '+m.sources.map((x,i)=>`[${i+1}] ${x.title}`).join('; '):''}`;
   if(m.kind==='verdict')return m.verdict?`[CHAIR] Verdict (${m.name} presiding): ${verdictPlain(m.verdict)}`:null;
   if(m.err||!m.text)return null;
   return `${m.tag?`[${m.tag}] `:''}${m.name}: ${stripThink(m.text)}`;
@@ -326,7 +355,8 @@ Your seat: ${seat.role}. ${seat.charter}
 Speak only as ${seat.name}. Never write lines for the other members or for ${S.userName}, and do not begin your reply with your own name.
 Only refer to what is actually in the transcript. If a member hasn't spoken, don't mention them, guess their views or predict what they will say. Don't invent a project, plan or topic that ${S.userName} hasn't raised.
 Match the register of the message: a greeting or small talk gets a short, natural reply in your own voice. Bring your seat's perspective when there is a real question to work on.
-Be candid: disagree when you disagree, and say plainly what you don't know. Use Markdown sparingly.`;
+You are not ${S.userName}. ${S.userName} makes the decisions and does the work: never speak as if you were the one building, deciding or reacting to advice, and never give yourself ${S.userName}'s tasks. Talk to ${S.userName} and the other members, not as them.
+Be candid: disagree when you disagree, and say plainly what you don't know. Use Markdown sparingly.${S.about&&S.about.trim()?`\n\nAbout ${S.userName}, in their own words (use it only where it is relevant):\n${S.about.trim().slice(0,2000)}`:''}`;
 }
 const limitFor = seat => seat.provider==='local'?5000:60000;
 
@@ -348,7 +378,8 @@ async function readSSE(res,onData){
       if(!line.startsWith('data:'))continue;const d=line.slice(5).trim();if(!d)continue;if(d==='[DONE]')return;
       let j;try{j=JSON.parse(d)}catch{continue}onData(j)}}
 }
-async function callModel(seat,system,user,onDelta,signal,onStatus,imgs){
+async function callModel(seat,system,user,onDelta,signal,onStatus,imgs,extra){
+  extra=extra||{};
   imgs=imgs&&imgs.length?imgs:null;const b64=u=>u.slice(u.indexOf(',')+1);
   const p=seat.provider,key=S.keys[p];
   if(p!=='local'&&!key)throw new Error(`No ${PROV[p].label} API key yet. Add it in Settings.`);
@@ -367,14 +398,15 @@ async function callModel(seat,system,user,onDelta,signal,onStatus,imgs){
     const noSys=NO_SYS.has(seat.model);
     const gParts=t=>[{text:t},...(imgs||[]).flatMap(i=>[{text:`Image ${i.n} (${i.name}):`},{inline_data:{mime_type:'image/jpeg',data:b64(i.url)}}])];
     const body=noSys?{contents:[{role:'user',parts:gParts(`${system}\n\n---\n\n${user}`)}]}:{systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:gParts(user)}]};
+    if(extra.search)body.tools=[{google_search:{}}];
     const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(seat.model)}:streamGenerateContent?alt=sse`,{method:'POST',signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},
       body:JSON.stringify(body)});
     if(!res.ok&&res.status===400&&!noSys){
       const t=await res.clone().text().catch(()=>'');
-      if(/instruction is not enabled|system[ _]?instruction/i.test(t)){NO_SYS.add(seat.model);return callModel(seat,system,user,onDelta,signal,onStatus,imgs)}
+      if(/instruction is not enabled|system[ _]?instruction/i.test(t)){NO_SYS.add(seat.model);return callModel(seat,system,user,onDelta,signal,onStatus,imgs,extra)}
     }
     if(!res.ok)await fail(res,seat);
-    await readSSE(res,j=>{if(j.error)throw new Error(j.error.message||'stream error');for(const part of j.candidates?.[0]?.content?.parts||[]){if(part.text&&!part.thought)onDelta(part.text)}});
+    await readSSE(res,j=>{if(j.error)throw new Error(j.error.message||'stream error');const c=j.candidates?.[0];for(const part of c?.content?.parts||[]){if(part.text&&!part.thought)onDelta(part.text)}const gc=c?.groundingMetadata?.groundingChunks;if(gc&&extra.onMeta)extra.onMeta({sources:gc.map(x=>x.web).filter(Boolean).map(w=>({title:w.title||w.domain||w.uri,uri:w.uri}))})});
   }else if(p==='local'){
     const eng=await localEngine(seat.model,onStatus);
     const stop=()=>{try{eng.interruptGenerate()}catch{}};signal?.addEventListener('abort',stop);
@@ -401,6 +433,9 @@ async function localEngine(model,onStatus){
   try{await engineLoading}finally{engineLoading=null}
   return engine;
 }
+const MODEL_CACHE={};
+async function listModelsCached(p){if(!MODEL_CACHE[p]){try{MODEL_CACHE[p]=await listModels(p)}catch{MODEL_CACHE[p]=[]}}return MODEL_CACHE[p]}
+async function nextModel(p,tried){if(tried.size>=4)return null;let ids=await listModelsCached(p);if(p==='google')ids=ids.filter(id=>/^gemini/.test(id)&&/flash/.test(id)&&!/(preview|exp|tts|image|live|audio)/.test(id));return ids.find(id=>!tried.has(id))||null}
 async function listModels(p){
   const key=S.keys[p];if(p==='local')return LOCAL_MODELS;if(!key)throw new Error('Add the API key first.');
   let res,ids=[];
@@ -480,13 +515,20 @@ const sleep=(ms,sig)=>new Promise((res,rej)=>{if(sig?.aborted)return rej(new DOM
 async function speak(room,seat,msg,build){
   msg.text='';msg.err=null;msg.pending=true;msg.status='';msg.model=seat.model;draw(msg.id,true);
   const built=build();const system=built.system;let user=built.user,imgs=built.imgs&&built.imgs.length?built.imgs:null;
+  const extra=built.search?{search:true,onMeta:m=>{if(m.sources?.length)msg.sources=m.sources}}:{};
+  let mseat=seat;const tried=new Set([seat.model]);
   try{
     for(let attempt=0;;attempt++){
-      try{await callModel(seat,system,user,d=>{msg.text+=d;msg.status='';draw(msg.id)},ctrl?.signal,st=>{msg.status=st;draw(msg.id)},imgs);break}
+      try{await callModel(mseat,system,user,d=>{msg.text+=d;msg.status='';draw(msg.id)},ctrl?.signal,st=>{msg.status=st;draw(msg.id)},imgs,extra);break}
       catch(e){
         if(ctrl?.signal.aborted||e.name==='AbortError')throw e;
         if(imgs&&!msg.text&&[400,404,415,422].includes(e.status)){imgs=null;user+=NO_VISION_NOTE();msg.noVision=true;attempt--;continue}
         const transient=[429,500,502,503,504].includes(e.status)||e instanceof TypeError;
+        const gone=e.status===404||(e.status===400&&/model|no endpoints|unavailable|not (a )?valid/i.test(e.message||''));
+        if(!msg.text&&(seat.provider==='openrouter'||seat.provider==='google')&&(gone||(transient&&(seat.provider==='openrouter'||attempt>=1)))){
+          const alt=await nextModel(seat.provider,tried);
+          if(alt){tried.add(alt);msg.status=`${mseat.model} is unavailable — switching to ${alt}…`;draw(msg.id);mseat=Object.assign({},seat,{model:alt});msg.model=alt;attempt--;continue}
+        }
         if(!transient||msg.text||attempt>=RETRY_WAITS.length)throw e;
         for(let t=RETRY_WAITS[attempt];t>0;t--){
           msg.status=`${PROV[seat.provider].label} is busy${e.status?' ('+e.status+')':''} — retrying in ${t}s… (try ${attempt+2} of ${RETRY_WAITS.length+1})`;draw(msg.id);
@@ -502,44 +544,62 @@ async function speak(room,seat,msg,build){
     else msg.err=(e instanceof TypeError&&/fetch/i.test(e.message))?`Couldn't reach ${PROV[seat.provider].label}. Check your connection.`:e.message;
   }
   msg.pending=false;msg.status='';room.updated=Date.now();
-  if(msg.kind==='verdict')finishVerdict(msg);
+  if(msg.kind==='verdict')finishVerdict(room,msg);
   draw(msg.id,true);saveRooms();
 }
 function mk(room,o){const m=Object.assign({id:uid(),ts:Date.now()},o);room.messages.push(m);return m}
+
+/* web research brief (Gemini + Google Search) */
+async function runResearch(room,q){
+  const g=active().find(s=>s.provider==='google'&&ready(s))||S.seats.find(s=>s.provider==='google'&&ready(s));
+  if(!g){toast('Web search needs a Gemini key (Settings) — continuing without it.',4500);return null}
+  const msg=mk(room,{who:g.id,name:'Web research',kind:'research'});drawAll();
+  await speak(room,g,msg,()=>({system:`You are a careful research assistant working for a council of AI models convened by ${S.userName}. Use Google Search. Report facts, not opinions.`,
+    user:`${S.userName} asked:\n${q}\n\nSearch the web and write a factual brief of at most ${S.length==='deep'?260:180} words with the most relevant current facts, figures and dates. Say where sources disagree and what you could not confirm. Number key claims [1], [2]… to match your sources. No recommendations.`,search:true}));
+  return msg.err?null:msg;
+}
 
 /* chat mode */
 function mentioned(text){const out=[];const re=/@([\p{L}\p{N}_-]+)/gu;let m;while((m=re.exec(text))){const s=active().find(x=>x.name.toLowerCase()===m[1].toLowerCase()||x.code.toLowerCase()===m[1].toLowerCase());if(s&&!out.includes(s))out.push(s)}return out}
 function rotated(room,list){if(!list.length)return list;const k=(room.rot=(room.rot||0)+1)%list.length;return list.slice(k).concat(list.slice(0,k))}
 function usable(list){const ok=list.filter(ready),skip=list.filter(s=>!ready(s));if(skip.length)toast(`Skipped ${skip.map(s=>s.name).join(', ')} — ${skip.some(s=>s.provider==='local')?'no WebGPU or ':''}no API key yet.`);return ok}
+function chatBuild(room,seat,msg,floor,direct){
+  const idx=room.messages.indexOf(msg);
+  const ask=floor
+    ?`${S.userName} has opened the floor for the members to talk among themselves. It's your turn, ${seat.name}: respond to the most recent points from the other members — challenge, build or concede, naming who you're answering. Aim for ${L().floor}. If you genuinely have nothing to add, say so in one line.`
+    :`${direct?`${S.userName} addressed you directly, ${seat.name}. Answer them.`:`It's your turn, ${seat.name}. Reply to ${S.userName}'s latest message.`} If other members have already replied this turn, react to what they actually said — agree, push back or build on it, naming who you're answering — and don't repeat points already made. Keep casual messages casual (a sentence or two); for real questions aim for ${L().chat}${S.length==='deep'?' and go into real depth':''}.`;
+  return {system:persona(seat),user:`${ctxText(room,limitFor(seat)/3)}Room transcript so far:\n\n${transcript(room.messages.slice(0,idx),limitFor(seat))}\n\n---\n${ask}`,imgs:imagesIn(room.messages.slice(0,idx))};
+}
 async function runChat(room,targets,floor,direct){
   const seats=usable(targets);if(!seats.length){needKeys();return}
   for(const seat of seats){
     if(ctrl.signal.aborted)break;
-    const msg=mk(room,{who:seat.id,name:seat.name,kind:'chat'});
-    await speak(room,seat,msg,()=>{
-      const idx=room.messages.indexOf(msg);
-      const ask=floor
-        ?`${S.userName} has opened the floor for the members to talk among themselves. It's your turn, ${seat.name}: respond to the most recent points from the other members — challenge, build or concede, naming who you're answering. Usually 40–140 words. If you genuinely have nothing to add, say so in one line.`
-        :`${direct?`${S.userName} addressed you directly, ${seat.name}. Answer them.`:`It's your turn, ${seat.name}. Reply to ${S.userName}'s latest message.`} If other members have already replied this turn, react to what they actually said — agree, push back or build on it, naming who you're answering — and don't repeat points already made. Keep casual messages casual (a sentence or two); for real questions usually 40–160 words unless ${S.userName} asks for depth.`;
-      return {system:persona(seat),user:`Room transcript so far:\n\n${transcript(room.messages.slice(0,idx),limitFor(seat))}\n\n---\n${ask}`,imgs:imagesIn(room.messages.slice(0,idx))};
-    });
+    const msg=mk(room,{who:seat.id,name:seat.name,kind:'chat',floor:!!floor,direct:!!direct});
+    await speak(room,seat,msg,()=>chatBuild(room,seat,msg,floor,direct));
   }
 }
 
 /* council mode */
-async function runCouncil(room,q){
+const CHAIR_SYS=chair=>`You are the Chair of a private council of AI models convened by ${S.userName}. You are ${chair.name}, but as Chair you rule neutrally on the record, giving no extra weight to your own statements. Return ONLY a JSON object, no prose before or after, no code fences.`;
+function chairUser(qx,all,bg,extra){
+  const docket=all.map(m=>`[${m.tag}] ${m.name} (${seatById(m.who)?.role||''}), round ${ROMAN[m.round]||m.round}:\n${stripThink(m.text)}`).join('\n\n');
+  return `${bg}The question before the council:\n${qx}\n\nThe full docket:\n\n${docket}\n\n---\n${extra||''}Write the ruling as JSON with exactly these keys:\n{"ruling":"${L().ruling} that directly answer the question, citing docket tags inline like [${all[0].tag}]",\n"confidence":0-100,\n"consensus":["point all or most members accept, with tags"],\n"disputes":[{"issue":"…","positions":[{"member":"name","stance":"… with tag"}],"chair":"how you resolve it, or why it stays open"}],\n"dissent":"the strongest surviving minority view with its tag, or empty string",\n"next_test":"the cheapest piece of evidence or test that would change this ruling",\n"predictions":[{"claim":"a specific, checkable prediction implied by the ruling","confidence":0-100,"check_by":"YYYY-MM-DD or a clear event","supporters":["names of members who backed it"]}]${extra?',\n"appeal_outcome":"stands | modified | overturned"':''}}\nInclude 0–3 predictions; use an empty list if nothing in the ruling can be checked later. Today is ${today()}.\nEvery claim must cite at least one docket tag, and only these tags exist: ${all.map(m=>'['+m.tag+']').join(' ')}.`;
+}
+async function runCouncil(room,q,qMsg){
   const seats=usable(active());if(!seats.length){needKeys();return}
   const n=room.sessions=(room.sessions||0)+1, sess=`${room.id}:${n}`;
   const codes={},used=new Set();for(const s of seats){let c=(s.code||'SEA').toUpperCase().slice(0,4),k=2;while(used.has(c))c=(s.code||'SEA').slice(0,3).toUpperCase()+(k++);used.add(c);codes[s.id]=c}
   const tg=(s,r)=>`${codes[s.id]}·${n>1?n+'-':''}${ROMAN[r]}`;
-  const qIdx=room.messages.length; // question already pushed before this index
+  const qIdx=room.messages.indexOf(qMsg)+1;
   const prior=transcript(room.messages.slice(0,qIdx-1),40000);
-  const qx=(q||'(see the attachments)')+attText(room.messages[qIdx-1]);const qImgs=imagesIn(room.messages.slice(0,qIdx));
+  const brief=room.messages.slice(qIdx).filter(m=>m.kind==='research'&&!m.err&&m.text).map(lineFor).join('\n\n');
+  const qx=(q||'(see the attachments)')+attText(qMsg)+(brief?`\n\n${brief}`:'');const qImgs=imagesIn(room.messages.slice(0,qIdx));
+  const bg=ctxText(room,15000);
   mk(room,{kind:'divider',who:'sys',text:`Session ${n} · Round I — sealed opening statements`,sess});
   const r1=seats.map(s=>mk(room,{who:s.id,name:s.name,kind:'statement',round:1,tag:tg(s,1),sess}));
   drawAll();
   await Promise.all(seats.map((s,i)=>speak(room,s,r1[i],()=>({system:persona(s),
-    user:`${prior!=='(nothing has been said yet)'?`Earlier conversation in this room, for context:\n\n${prior}\n\n---\n`:''}The council is now in formal session.\nROUND I — sealed opening statements. You have NOT seen the other members' statements and they have not seen yours.\n\nThe question before the council, from ${S.userName}:\n${qx}\n\nGive your own position in 120–220 words. Commit to a position, say how confident you are, and flag what you cannot ground. Your docket tag is [${r1[i].tag}].`,imgs:qImgs}))));
+    user:`${bg}${prior!=='(nothing has been said yet)'?`Earlier conversation in this room, for context:\n\n${prior}\n\n---\n`:''}The council is now in formal session.\nROUND I — sealed opening statements. You have NOT seen the other members' statements and they have not seen yours.\n\nThe question before the council, from ${S.userName}:\n${qx}\n\nGive your own position in ${L().r1}. Commit to a position, say how confident you are, and flag what you cannot ground. Your docket tag is [${r1[i].tag}].`,imgs:qImgs}))));
   const live=r1.filter(m=>!m.err);
   if(ctrl.signal.aborted||!live.length)return;
   const r1Text=live.map(m=>`[${m.tag}] ${m.name} (${seatById(m.who)?.role||''}):\n${stripThink(m.text)}`).join('\n\n');
@@ -548,24 +608,60 @@ async function runCouncil(room,q){
   const r2=s2.map(s=>mk(room,{who:s.id,name:s.name,kind:'cross',round:2,tag:tg(s,2),sess}));
   drawAll();
   await Promise.all(s2.map((s,i)=>speak(room,s,r2[i],()=>({system:persona(s),
-    user:`The question before the council, from ${S.userName}:\n${qx}\n\nROUND I statements (all members can now see them):\n\n${r1Text}\n\n---\nROUND II — cross-examination. Challenge the one or two claims by OTHER members you find weakest, citing their docket tags in square brackets like [${live.find(m=>m.who!==s.id)?.tag||'GPT·I'}]. Concede anything they got right. End with your revised position and confidence. 100–200 words. Your docket tag is [${r2[i].tag}].`,imgs:qImgs}))));
+    user:`${bg}The question before the council, from ${S.userName}:\n${qx}\n\nROUND I statements (all members can now see them):\n\n${r1Text}\n\n---\nROUND II — cross-examination. Challenge the one or two claims by OTHER members you find weakest, citing their docket tags in square brackets like [${live.find(m=>m.who!==s.id)?.tag||'GPT·I'}]. Concede anything they got right. End with your revised position and confidence. ${L().r2}. Your docket tag is [${r2[i].tag}].`,imgs:qImgs}))));
   if(ctrl.signal.aborted)return;
   const all=[...live,...r2.filter(m=>!m.err)];
   const chair=(seatById(S.chair)&&ready(seatById(S.chair))&&seatById(S.chair))||seats[0];
   mk(room,{kind:'divider',who:'sys',text:`The Chair (${chair.name}) rules`,sess});
-  const v=mk(room,{who:chair.id,name:chair.name,kind:'verdict',sess,tags:all.map(m=>m.tag)});
+  const v=mk(room,{who:chair.id,name:chair.name,kind:'verdict',sess,q:qx,tags:all.map(m=>m.tag)});
   drawAll();
-  const docket=all.map(m=>`[${m.tag}] ${m.name} (${seatById(m.who)?.role||''}), round ${ROMAN[m.round]}:\n${stripThink(m.text)}`).join('\n\n');
-  await speak(room,chair,v,()=>({system:`You are the Chair of a private council of AI models convened by ${S.userName}. You are ${chair.name}, but as Chair you rule neutrally on the record, giving no extra weight to your own statements. Return ONLY a JSON object, no prose before or after, no code fences.`,
-    user:`The question before the council:\n${qx}\n\nThe full docket:\n\n${docket}\n\n---\nWrite the ruling as JSON with exactly these keys:\n{"ruling":"2–5 sentences that directly answer the question, citing docket tags inline like [${all[0].tag}]",\n"confidence":0-100,\n"consensus":["point all or most members accept, with tags"],\n"disputes":[{"issue":"…","positions":[{"member":"name","stance":"… with tag"}],"chair":"how you resolve it, or why it stays open"}],\n"dissent":"the strongest surviving minority view with its tag, or empty string",\n"next_test":"the cheapest piece of evidence or test that would change this ruling"}\nEvery claim must cite at least one docket tag, and only these tags exist: ${all.map(m=>'['+m.tag+']').join(' ')}.`,imgs:qImgs}));
+  await speak(room,chair,v,()=>({system:CHAIR_SYS(chair),user:chairUser(qx,all,bg),imgs:qImgs}));
 }
-function finishVerdict(m){
+async function runAppeal(room,vm,objection){
+  const sessMsgs=room.messages.filter(m=>m.sess===vm.sess&&m.tag&&!m.err&&m.text);
+  const seats=usable(active().filter(s=>sessMsgs.some(m=>m.who===s.id)));if(!seats.length){needKeys();return}
+  const round=Math.max(2,...sessMsgs.map(m=>m.round||1))+1;
+  const t0=sessMsgs[0]?.tag||'';const pre=(t0.split('·')[1]||'').match(/^(\d+)-/);
+  const codeOf=id=>(sessMsgs.find(m=>m.who===id)?.tag||'SEA·').split('·')[0];
+  const tg=s=>`${codeOf(s.id)}·${pre?pre[1]+'-':''}${ROMAN[round]||round}`;
+  const qx=vm.q||'(the original question)';const bg=ctxText(room,15000);
+  const prev=vm.verdict?verdictPlain(vm.verdict):stripThink(vm.text);
+  const docket=sessMsgs.map(m=>`[${m.tag}] ${m.name}, round ${ROMAN[m.round]||m.round}:\n${stripThink(m.text)}`).join('\n\n');
+  mk(room,{kind:'divider',who:'sys',text:`Appeal · Round ${ROMAN[round]||round} — ${S.userName} challenges the ruling`,sess:vm.sess});
+  const rs=seats.map(s=>mk(room,{who:s.id,name:s.name,kind:'appeal',round,tag:tg(s),sess:vm.sess}));
+  drawAll();
+  await Promise.all(seats.map((s,i)=>speak(room,s,rs[i],()=>({system:persona(s),
+    user:`${bg}The question before the council:\n${qx}\n\nThe docket so far:\n\n${docket}\n\nThe Chair ruled:\n${prev}\n\n${S.userName} challenges the ruling:\n"${objection}"\n\n---\nROUND ${ROMAN[round]||round} — appeal. Respond to the challenge on its merits: defend, concede or revise, citing docket tags. Do not simply defer to ${S.userName} — if the objection is wrong, say why. ${L().r2}. Your docket tag is [${rs[i].tag}].`}))));
+  if(ctrl.signal.aborted)return;
+  const all=[...sessMsgs,...rs.filter(m=>!m.err)];
+  const chair=(seatById(S.chair)&&ready(seatById(S.chair))&&seatById(S.chair))||seats[0];
+  mk(room,{kind:'divider',who:'sys',text:`The Chair (${chair.name}) rules on the appeal`,sess:vm.sess});
+  const v=mk(room,{who:chair.id,name:chair.name,kind:'verdict',sess:vm.sess,q:qx,appeal:true,tags:all.map(m=>m.tag)});
+  drawAll();
+  await speak(room,chair,v,()=>({system:CHAIR_SYS(chair),user:chairUser(qx,all,bg,`The earlier ruling was:\n${prev}\n\n${S.userName} challenged it: "${objection}"\nRule on the appeal: say plainly whether the earlier ruling stands, is modified or is overturned, and why.\n\n`)}));
+}
+function finishVerdict(room,m){
   if(m.err)return;const t=stripThink(m.text);const a=t.indexOf('{'),b=t.lastIndexOf('}');
-  if(a>=0&&b>a){try{const v=JSON.parse(t.slice(a,b+1));if(v&&typeof v==='object'&&v.ruling){m.verdict=v;return}}catch{}}
-  m.verdict=null; // fall back to showing the text
+  m.verdict=null;
+  if(a>=0&&b>a){try{const v=JSON.parse(t.slice(a,b+1));if(v&&typeof v==='object'&&v.ruling)m.verdict=v}catch{}}
+  if(m.verdict&&Array.isArray(m.verdict.predictions))logPredictions(room,m);
 }
 
+/* ───────── prediction track record ───────── */
+let PREDS=LS.get('council.preds',[]);const savePreds=()=>LS.set('council.preds',PREDS);
+function logPredictions(room,m){
+  for(const p of m.verdict.predictions.slice(0,3)){
+    if(!p||!p.claim)continue;
+    PREDS.unshift({id:uid(),room:room.id,msg:m.id,q:(roomTitle(room)||'').slice(0,80),claim:String(p.claim).slice(0,400),conf:Math.max(0,Math.min(100,Number(p.confidence)||50)),checkBy:String(p.check_by||'').slice(0,60),supporters:Array.isArray(p.supporters)?p.supporters.map(String).slice(0,6):[],chair:m.name,created:Date.now(),outcome:null});
+  }
+  savePreds();
+}
+function isDue(p){if(p.outcome!==null)return false;const d=Date.parse(p.checkBy);return isNaN(d)?false:d<=Date.now()}
+function stats(list){const done=list.filter(p=>p.outcome===true||p.outcome===false);if(!done.length)return null;const hits=done.filter(p=>p.outcome).length;const brier=done.reduce((a,p)=>a+Math.pow(p.conf/100-(p.outcome?1:0),2),0)/done.length;return{n:done.length,hits,rate:Math.round(100*hits/done.length),avgConf:Math.round(done.reduce((a,p)=>a+p.conf,0)/done.length),brier:brier.toFixed(2)}}
+
 /* send */
+let appealOf=null;
+function drawAppealBar(){const el=$('#appealBar');el.innerHTML=appealOf?`<div class="pend-att" style="max-width:none"><span><b style="color:var(--brass)">Challenging the ruling</b> — type your objection and send</span><button class="x" data-cancelappeal aria-label="Cancel challenge">×</button></div>`:'';$('#inp').placeholder=appealOf?'Your objection to the ruling…':(S.mode==='council'?'Put a question to the council…':'Talk to the room…')}
 async function send(){
   if(busy){ctrl?.abort();return}
   const text=$('#inp').value.trim();if(!text&&!pending.length)return;
@@ -573,14 +669,18 @@ async function send(){
   const atts=pending.map(a=>Object.assign({},a,a.kind==='image'?{n:(room.imgN=(room.imgN||0)+1)}:{}));
   pending=[];drawTray();
   $('#inp').value='';grow();
+  const appeal=appealOf&&room.messages.find(m=>m.id===appealOf);appealOf=null;drawAppealBar();
   ctrl=new AbortController();setBusy(true);
-  mk(room,Object.assign({who:'user',name:S.userName,text,kind:S.mode==='council'?'question':'chat'},atts.length?{atts}:{}));
+  const qMsg=mk(room,Object.assign({who:'user',name:S.userName,text,kind:appeal?'objection':(S.mode==='council'?'question':'chat')},atts.length?{atts}:{}));
   room.updated=Date.now();saveRooms();drawAll();toBottom(true);
   try{
     for(const a of atts)await IDB.put(a.id,ATT.get(a.id));
     await ensureAtts(room);
     if(ctrl.signal.aborted)return;
-    if(S.mode==='council')await runCouncil(room,text);
+    if(appeal){await runAppeal(room,appeal,text||'(see attachments)');return}
+    if(S.web&&text)await runResearch(room,text);
+    if(ctrl.signal.aborted)return;
+    if(S.mode==='council')await runCouncil(room,text,qMsg);
     else{const m=mentioned(text);await runChat(room,m.length?m:rotated(room,active()),false,m.length>0)}
   }finally{setBusy(false);ctrl=null;drawAll();saveRooms(true);autoSave(room)}
 }
@@ -596,7 +696,7 @@ async function retry(id){
   if(!seat){toast('That seat no longer exists.');return}
   if(m.kind!=='chat'){toast('Council rounds can\'t be retried one by one — ask the question again.');return}
   ctrl=new AbortController();setBusy(true);
-  try{await speak(room,seat,m,()=>{const idx=room.messages.indexOf(m);return{system:persona(seat),user:`Room transcript so far:\n\n${transcript(room.messages.slice(0,idx),limitFor(seat))}\n\n---\nIt's your turn, ${seat.name}. Reply to ${S.userName}'s latest message, reacting only to what has actually been said. Keep casual messages casual; for real questions usually 40–160 words.`,imgs:imagesIn(room.messages.slice(0,idx))}})}
+  try{await speak(room,seat,m,()=>chatBuild(room,seat,m,m.floor,m.direct))}
   finally{setBusy(false);ctrl=null;saveRooms(true);autoSave(room)}
 }
 function needKeys(){toast('No council member is ready — add an API key in Settings.');openSettings()}
@@ -610,7 +710,8 @@ function roomMarkdown(r){
   let s=`# ${roomTitle(r)}\n\n- Date: ${new Date(r.created).toISOString().slice(0,10)}\n- Convened by: ${S.userName}\n- Members: ${seatsUsed.map(x=>`${x.name} (${x.provider}/${x.model}) — ${x.role}`).join('; ')||'—'}\n- App: The Council ${VERSION}\n\n---\n\n`;
   for(const m of r.messages){
     if(m.kind==='divider'){s+=`## ${m.text}\n\n`;continue}
-    if(m.who==='user'){s+=`**${S.userName}:** ${m.text||''}\n\n`;for(const a of m.atts||[])s+=a.kind==='image'?`![Image ${a.n}: ${a.name}](attachments/${attFile(r,a)})\n\n`:`Attached: [${a.name}](attachments/${attFile(r,a)})${a.pages?` (${a.pages} pages)`:''}${a.empty?' — no readable text':''}\n\n`;continue}
+    if(m.kind==='research'){if(m.text)s+=`> **Web research brief (Google Search via ${m.name==='Web research'?(seatById(m.who)?.name||'Gemini'):m.name})**\n>\n> ${stripThink(m.text).replace(/\n/g,'\n> ')}\n${m.sources?.length?'>\n'+m.sources.map((x,i)=>`> [${i+1}] [${x.title}](${x.uri})`).join('\n')+'\n':''}\n`;continue}
+    if(m.who==='user'){s+=`**${S.userName}${m.kind==='objection'?' (challenging the ruling)':''}:** ${m.text||''}\n\n`;for(const a of m.atts||[])s+=a.kind==='image'?`![Image ${a.n}: ${a.name}](attachments/${attFile(r,a)})\n\n`:`Attached: [${a.name}](attachments/${attFile(r,a)})${a.pages?` (${a.pages} pages)`:''}${a.empty?' — no readable text':''}\n\n`;continue}
     if(m.kind==='verdict'){const v=m.verdict;
       if(!v){s+=`### Chair (${m.name})\n\n${m.err?'_(failed: '+m.err+')_':stripThink(m.text)}\n\n`;continue}
       s+=`### Chair's ruling — ${m.name} presiding (confidence ${v.confidence??'?'}%)\n\n${v.ruling}\n\n`;
@@ -618,6 +719,8 @@ function roomMarkdown(r){
       if(v.disputes?.length)s+=`**Disputes**\n${v.disputes.map(d=>`- ${d.issue}\n${(d.positions||[]).map(p=>`  - ${p.member}: ${p.stance}`).join('\n')}${d.chair?`\n  - Chair: ${d.chair}`:''}`).join('\n')}\n\n`;
       if(v.dissent)s+=`**Dissent:** ${v.dissent}\n\n`;
       if(v.next_test)s+=`**What would change this:** ${v.next_test}\n\n`;
+      if(v.appeal_outcome)s+=`**Appeal outcome:** ${v.appeal_outcome}\n\n`;
+      if(Array.isArray(v.predictions)&&v.predictions.length)s+=`**Predictions**\n${v.predictions.map(p=>`- ${p.claim} — ${p.confidence}% · check by ${p.check_by||'—'}${p.supporters?.length?' · backed by '+p.supporters.join(', '):''}`).join('\n')}\n\n`;
       s+='```json\n'+JSON.stringify(v,null,2)+'\n```\n\n';continue}
     const seat=seatById(m.who);
     s+=`**${m.name}**${m.tag?` \`${m.tag}\``:''} · _${seat?.role||''}_ · ${m.model||seat?.model||''}\n\n${m.err?'_(failed: '+m.err+')_':stripThink(m.text)}\n\n`;
@@ -673,18 +776,26 @@ function msgHTML(m){
   if(m.kind==='divider')return `<div class="divider" data-id="${m.id}">${esc(m.text)}</div>`;
   if(m.who==='user'){
     const atts=(m.atts||[]).map(a=>a.kind==='image'?`<button class="thumb" data-view="${a.id}" aria-label="View image ${a.n}">${ATT.get(a.id)?`<img src="${ATT.get(a.id)}" alt="">`:''}<i>Image ${a.n}</i></button>`:`<span class="fchip"><b>${esc(a.ext||'FILE')}</b>${esc(a.name)}<small>${a.pages?a.pages+' pp · ':''}${fmtSize(a.size)}${a.empty?' · no readable text':''}</small></span>`).join('');
-    return `<div class="msg u" data-id="${m.id}"><div class="bub"><div class="meta"><b>${esc(S.userName)}</b>${m.kind==='question'?'<span class="role">put to the council</span>':''}</div>${m.text?`<div class="body">${md(m.text)}</div>`:''}${atts?`<div class="atts">${atts}</div>`:''}</div></div>`;}
+    return `<div class="msg u" data-id="${m.id}"><div class="bub"><div class="meta"><b>${esc(S.userName)}</b>${m.kind==='question'?'<span class="role">put to the council</span>':m.kind==='objection'?'<span class="role">challenges the ruling</span>':''}</div>${m.text?`<div class="body">${md(m.text)}</div>`:''}${atts?`<div class="atts">${atts}</div>`:''}</div></div>`;}
   const seat=seatById(m.who)||{name:m.name,color:'#888',role:''};
   if(m.kind==='verdict')return verdictHTML(m,seat);
+  if(m.kind==='research'){
+    const shown=stripThink(m.text);let body=m.status?`<p class="thinking">${esc(m.status)}</p>`:(shown?md(shown):(m.pending?'<p class="thinking">searching the web…</p>':''));
+    const src=m.sources?.length?`<ol class="src">${m.sources.map(x=>`<li><a href="${esc(x.uri)}" target="_blank" rel="noopener">${esc(x.title)}</a></li>`).join('')}</ol>`:'';
+    const err=m.err?`<div class="err"><span>Web research failed: ${esc(m.err)}</span></div>`:'';
+    return `<div class="msg research" data-id="${m.id}" style="--c:${esc(seat.color)}">${avatar(seat)}<div class="bub"><div class="meta"><b>Web research</b><span class="role">Google Search via ${esc(seat.name)}</span></div><div class="body">${body}</div>${src}${err}</div></div>`;
+  }
   const nv=m.noVision&&!m.pending?`<div class="meta" style="margin:6px 0 0"><span class="role">couldn't see the image(s) — this model is text-only</span></div>`:'';
   const shown=stripThink(m.text);
   let body=m.status?`<p class="thinking">${esc(m.status)}</p>`:(shown?md(shown):(m.pending?`<p class="thinking">${m.kind==='statement'?'drafting a sealed statement…':'thinking…'}</p>`:''));
   if(m.pending&&shown)body=body.replace(/<\/(p|li)>((?:<\/[uo]l>)?)$/,'<span class="pend"></span></$1>$2');
   const err=m.err?`<div class="err"><span>${esc(m.err)}</span>${m.kind==='chat'&&!m.stopped?`<button data-retry="${m.id}">Retry</button>`:''}</div>`:'';
-  return `<div class="msg" data-id="${m.id}" data-sess="${esc(m.sess||'')}" style="--c:${esc(seat.color)}">${avatar(seat)}<div class="bub"><div class="meta"><b>${esc(m.name)}</b><span class="role">${esc(seat.role||'')}</span>${m.tag?`<span class="tag">${esc(m.tag)}</span>`:''}</div><div class="body">${body}</div>${nv}${err}</div></div>`;
+  return `<div class="msg" data-id="${m.id}" data-sess="${esc(m.sess||'')}" style="--c:${esc(seat.color)}">${avatar(seat)}<div class="bub"><div class="meta"><b>${esc(m.name)}</b><span class="role">${esc(seat.role||'')}</span>${m.tag?`<span class="tag">${esc(m.tag)}</span>`:''}${m.model&&seat.model&&m.model!==seat.model&&!m.pending?`<span class="role">· via ${esc(m.model)}</span>`:''}</div><div class="body">${body}</div>${nv}${err}</div></div>`;
 }
+function dissenterOf(m){const d=m.verdict?.dissent;if(!d)return null;const r=cur();const t=(d.match(/\[([A-Z0-9]{2,5}·(?:\d+-)?[IVX]+)\]/)||[])[1];if(t){const mm=r?.messages.find(x=>x.tag===t&&x.sess===m.sess);const st=mm&&seatById(mm.who);if(st&&st.on)return st.name}const hit=active().find(s=>new RegExp('\\b'+s.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i').test(d));return hit?hit.name:null}
 function verdictHTML(m,seat){
-  const head=`<div class="vh"><h3 class="serif">The Chair's ruling</h3><span class="by">${esc(m.name)} presiding</span></div>`;
+  const oc=m.verdict?.appeal_outcome&&String(m.verdict.appeal_outcome).toLowerCase().match(/stands|modified|overturned/)?.[0];
+  const head=`<div class="vh"><h3 class="serif">${m.appeal?'Ruling on appeal':"The Chair's ruling"}${oc?`<span class="badge b-${oc}">${oc}</span>`:''}</h3><span class="by">${esc(m.name)} presiding</span></div>`;
   if(m.pending)return `<div class="verdict" data-id="${m.id}">${head}<p class="ruling thinking" style="color:var(--pinks)">${esc(m.status||'Weighing the record… ')}${m.text?`(${m.text.length} characters)`:''}</p></div>`;
   if(m.err)return `<div class="msg" data-id="${m.id}" style="--c:${esc(seat.color)}">${avatar(seat)}<div class="bub"><div class="meta"><b>Chair · ${esc(m.name)}</b></div><div class="err"><span>${esc(m.err)}</span></div></div></div>`;
   const v=m.verdict;
@@ -698,6 +809,8 @@ function verdictHTML(m,seat){
   ${L(v.disputes).length?`<h5>Still disputed</h5><ul class="body">${L(v.disputes).map(d=>`<li><b>${inline(esc(d.issue||''))}</b>${L(d.positions).map(p=>`<div class="stance"><b>${esc(p.member||'')}:</b> ${inline(esc(p.stance||''))}</div>`).join('')}${d.chair?`<div class="stance"><i>Chair: ${inline(esc(d.chair))}</i></div>`:''}</li>`).join('')}</ul>`:''}
   ${v.dissent?`<div class="dis body"><h5>Dissent entered into the record</h5>${inline(esc(v.dissent))}</div>`:''}
   ${v.next_test?`<h5>What would change this ruling</h5><div class="body">${inline(esc(v.next_test))}</div>`:''}
+  ${L(v.predictions).filter(p=>p&&p.claim).length?`<h5>Predictions logged to your track record</h5><ul class="preds">${L(v.predictions).filter(p=>p&&p.claim).slice(0,3).map(p=>`<li>${inline(esc(p.claim))}<small>${Math.round(Number(p.confidence)||0)}% · check by ${esc(p.check_by||'—')}${p.supporters?.length?' · backed by '+esc(p.supporters.join(', ')):''}</small></li>`).join('')}</ul>`:''}
+  <div class="vacts"><button data-appeal="${m.id}">Challenge this ruling</button>${dissenterOf(m)?`<button data-askd="${esc(dissenterOf(m))}">Ask ${esc(dissenterOf(m))} to elaborate</button>`:''}${L(v.predictions).length?'<button data-act="track">Track record</button>':''}</div>
   </div>`;
 }
 function heroHTML(){
@@ -727,7 +840,9 @@ function drawAll(){
   $('#mchips').innerHTML=S.mode==='chat'?active().map(s=>`<button class="mchip" style="--c:${esc(s.color)}" data-mention="${esc(s.name)}">@${esc(s.name)}</button>`).join(''):'';
   document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===S.mode)));
   $('#talk').style.display=S.mode==='chat'?'':'none';
-  $('#inp').placeholder=S.mode==='council'?'Put a question to the council…':'Talk to the room…';
+  $('#len').textContent=L().label;$('#web').setAttribute('aria-pressed',String(!!S.web));
+  $('#title small').textContent+=(r.ctx?.length?` · ${r.ctx.length} Omnibrain file${r.ctx.length>1?'s':''}`:'');
+  drawAppealBar();
   drawHint();if(!r.messages.length)main.scrollTop=0;else if(stick)toBottom(true);
 }
 const pendingDraw=new Set();let rafOn=false;
@@ -748,7 +863,7 @@ ov.addEventListener('click',e=>{if(e.target===ov)closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ov.classList.contains('on'))closeSheet()});
 
 function openRooms(){
-  const html=`<h3 class="serif">Rooms</h3><div class="acts" style="margin:0 0 12px"><button class="btn pri" data-act="newroom">New room</button></div>
+  const html=`<h3 class="serif">Rooms</h3><div class="acts" style="margin:0 0 12px"><button class="btn pri" data-act="newroom">New room</button><button class="btn" data-act="track">Track record${PREDS.filter(isDue).length?` · ${PREDS.filter(isDue).length} due`:''}</button></div>
   ${rooms.map(r=>`<div class="room ${r.id===curId?'cur':''}"><button class="open" data-room="${r.id}">${esc(roomTitle(r))}<small>${new Date(r.updated||r.created).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})} · ${r.messages.length} messages${r.ghSaved?' · on GitHub':''}</small></button><button class="ib" data-delroom="${r.id}" aria-label="Delete room"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>`).join('')}`;
   openSheet(html,true);
 }
@@ -757,6 +872,7 @@ function openSettings(){
   const k=p=>fld(`${PROV[p].label} API key`,`<div class="two"><input type="password" autocomplete="off" spellcheck="false" data-key="${p}" value="${esc(S.keys[p])}" placeholder="paste key"><button class="btn" data-show="${p}">Show</button></div>`,PROV[p].keyHelp);
   openSheet(`<h3 class="serif">Settings</h3>
   ${fld('Your name in the room',`<input data-set="userName" value="${esc(S.userName)}">`)}
+  ${fld('About me — every member reads this',`<textarea data-set="about" placeholder="A few lines about you, your work and what you care about. Keep private details out: free-tier providers may train on what you send.">${esc(S.about||'')}</textarea>`,'Members use it only where relevant.')}
   <h4>API keys</h4><p class="lab" style="margin-top:0">Stored only on this phone. Each key is sent only to its own company.</p>
   ${k('openai')}${k('anthropic')}${k('google')}${k('xai')}${k('openrouter')}${k('mistral')}
   <h4>Chair</h4>${fld('Who presides over council rulings',`<select data-set="chair">${S.seats.map(s=>`<option value="${s.id}" ${s.id===S.chair?'selected':''}>${esc(s.name)}</option>`).join('')}</select>`)}
@@ -766,7 +882,7 @@ function openSettings(){
   <div class="two">${fld('Branch',`<input data-gh="branch" value="${esc(S.gh.branch)}" autocapitalize="off">`)}${fld('Folder',`<input data-gh="dir" value="${esc(S.gh.dir)}" autocapitalize="off">`)}</div>
   <label class="chk"><input type="checkbox" data-gh="auto" ${S.gh.auto?'checked':''}> Save every room automatically after each turn</label>
   <div class="acts"><button class="btn" data-act="ghtest">Test connection</button><button class="btn" data-act="ghsave">Save this room now</button></div>
-  <h4>This room</h4><div class="acts"><button class="btn" data-act="copymd">Copy transcript</button><button class="btn" data-act="rename">Rename</button></div>
+  <h4>This room</h4><div class="acts"><button class="btn" data-act="roomsheet">Room options &amp; Omnibrain files</button><button class="btn" data-act="track">Track record</button></div>
   <h4>Data</h4><div class="acts"><button class="btn" data-act="export">Export backup</button><label class="btn">Import backup<input type="file" accept=".json,application/json" data-act="import" hidden></label><button class="btn warn" data-act="wipe">Erase everything</button></div>
   <p class="lab" style="margin-top:18px">The Council ${VERSION} · runs entirely on this phone.</p>`);
 }
@@ -794,9 +910,13 @@ sheet.addEventListener('input',e=>{const t=e.target;
     if(f==='name')s.code=(s.name.replace(/[^A-Za-z]/g,'').slice(0,3)||'SEA').toUpperCase();
     saveS()}
 });
+sheet.addEventListener('input',e=>{if(e.target.id==='ctxq')drawCtxList()});
 sheet.addEventListener('change',e=>{const t=e.target;if(t.dataset.act==='import'&&t.files?.[0])importBackup(t.files[0]);if(t.dataset.set==='chair'){S.chair=t.value;saveS()}});
 function openSeatsKeep(i){openSeats();const d=sheet.querySelectorAll('details')[i];if(d){d.open=true;d.scrollIntoView({block:'nearest'})}}
 sheet.addEventListener('click',async e=>{const b=e.target.closest('button,[data-room]');if(!b)return;
+  if(b.dataset.ctxadd){addCtx(b.dataset.ctxadd);return}
+  if(b.dataset.ctxdel){const r=ensureRoom();r.ctx=(r.ctx||[]).filter(d=>d.path!==b.dataset.ctxdel);saveRooms(true);openRoomSheet();return}
+  if(b.dataset.resolve){const p=PREDS.find(x=>x.id===b.dataset.resolve);if(p){const o=b.dataset.out;p.outcome=o==='1'?true:o==='0'?false:o==='x'?'x':null;p.resolvedAt=Date.now();savePreds();openTrack();ghSaveTrack()}return}
   if(b.dataset.room){curId=b.dataset.room;saveRooms(true);closeSheet();toBottom(true);return}
   if(b.dataset.delroom){const r=rooms.find(x=>x.id===b.dataset.delroom);if(r&&confirm(`Delete "${roomTitle(r)}" from this phone? (Any copy on GitHub stays.)`)){for(const m of r.messages)for(const a of m.atts||[]){IDB.del(a.id);ATT.delete(a.id)}rooms=rooms.filter(x=>x!==r);if(curId===r.id)curId=rooms[0]?.id||null;saveRooms(true);openRooms()}return}
   if(b.dataset.show){const inp=sheet.querySelector(`[data-key="${b.dataset.show}"]`);inp.type=inp.type==='password'?'text':'password';b.textContent=inp.type==='password'?'Show':'Hide';return}
@@ -809,6 +929,9 @@ sheet.addEventListener('click',async e=>{const b=e.target.closest('button,[data-
   else if(a==='ghsave')ghSave(ensureRoom(),true);
   else if(a==='copymd'){try{await navigator.clipboard.writeText(roomMarkdown(ensureRoom()));toast('Transcript copied as Markdown')}catch{toast('Copy was blocked by the browser.')}}
   else if(a==='rename'){closeSheet();rename()}
+  else if(a==='roomsheet')openRoomSheet();
+  else if(a==='track')openTrack();
+  else if(a==='ctxload'){b.textContent='Loading…';try{treeCache=treeCache||await ghTree();drawCtxList();b.textContent='Refresh list';b.onclick=()=>{treeCache=null}}catch(err){toast(err.message,4500);b.textContent='Browse Omnibrain files'}}
   else if(a==='export')exportBackup();
   else if(a==='wipe'){if(confirm('Erase all rooms, keys and settings from this phone? Copies on GitHub stay.')){localStorage.removeItem('council.settings');localStorage.removeItem('council.rooms');localStorage.removeItem('council.cur');location.reload()}}
   else if(a==='addseat'){const id=uid().slice(0,5);S.seats.push({id,name:'Member'+(S.seats.length+1),code:'MEM',provider:'anthropic',model:PROV.anthropic.def,color:'#c9c27a',on:true,role:'The Historian',charter:'You bring the long view: precedent, how similar questions played out before, and which patterns tend to repeat.'});saveS();openSeatsKeep(S.seats.length-1)}
@@ -819,6 +942,44 @@ function exportBackup(){const data={app:'the-council',version:VERSION,exported:n
 async function importBackup(f){try{const d=JSON.parse(await f.text());if(d.app!=='the-council')throw new Error('not a Council backup');
   const have=new Set(rooms.map(r=>r.id));const add=(d.rooms||[]).filter(r=>r&&r.id&&!have.has(r.id));rooms=rooms.concat(add).sort((a,b)=>(b.updated||0)-(a.updated||0));
   if(d.settings?.seats)S.seats=d.settings.seats;saveS();saveRooms(true);toast(`Imported ${add.length} rooms.`);closeSheet()}catch(e){toast('Import failed: '+e.message)}}
+/* ───────── room sheet + Omnibrain context ───────── */
+const MAX_CTX=5, MAX_CTX_CHARS=20000;
+const ghRepo=()=>S.gh.repo.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$/,'').split('/');
+async function ghTree(){const [o,n]=ghRepo();const r=await fetch(`https://api.github.com/repos/${encodeURIComponent(o)}/${encodeURIComponent(n)}/git/trees/${encodeURIComponent(S.gh.branch||'main')}?recursive=1`,{headers:ghHeaders()});if(!r.ok)throw new Error(`GitHub ${r.status} — check the repo, branch and token in Settings`);const j=await r.json();return (j.tree||[]).filter(t=>t.type==='blob'&&/\.(md|markdown|txt|json|csv|ya?ml)$/i.test(t.path)&&!/(^|\/)attachments\//.test(t.path)).map(t=>t.path).sort((a,b)=>b.localeCompare(a))}
+async function ghFile(path){const r=await fetch(ghURL(path)+'?ref='+encodeURIComponent(S.gh.branch||'main'),{headers:ghHeaders()});if(!r.ok)throw new Error(`GitHub ${r.status}`);const j=await r.json();const bin=atob((j.content||'').replace(/\n/g,''));return new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)))}
+let treeCache=null;
+function openRoomSheet(){
+  const r=ensureRoom();const ctx=r.ctx||[];const gh=S.gh.token&&S.gh.repo;
+  openSheet(`<h3 class="serif">${esc(roomTitle(r))}</h3>
+  <div class="acts" style="margin:0 0 6px"><button class="btn" data-act="rename">Rename</button><button class="btn" data-act="copymd">Copy transcript</button><button class="btn" data-act="ghsave">Save to GitHub now</button></div>
+  <h4>Omnibrain files in this room</h4>
+  <p class="lab" style="margin-top:0">Every member reads these as background, in Chat and Council. Up to ${MAX_CTX} files.</p>
+  ${ctx.length?ctx.map(d=>`<div class="ctxf"><span>${esc(d.path)}</span><small style="color:var(--dim)">${d.text.length<1000?d.text.length+' chars':Math.round(d.text.length/1000)+'k chars'}${d.trunc?' (trimmed)':''}</small><button class="ib" data-ctxdel="${esc(d.path)}" aria-label="Remove ${esc(d.path)}">×</button></div>`).join(''):'<p class="lab">No files yet.</p>'}
+  ${gh?`<div class="fld" style="margin-top:10px"><input id="ctxq" placeholder="Filter files, e.g. goals or council/" autocapitalize="off" spellcheck="false"></div><button class="btn" data-act="ctxload">${treeCache?'Show Omnibrain files':'Browse Omnibrain files'}</button><div class="filelist" id="ctxlist" hidden></div>`:'<p class="lab">Connect GitHub in Settings to pull files from Omnibrain.</p>'}`);
+}
+function drawCtxList(){const el=sheet.querySelector('#ctxlist');if(!el||!treeCache)return;const q=(sheet.querySelector('#ctxq')?.value||'').toLowerCase();const have=new Set((cur().ctx||[]).map(d=>d.path));const items=treeCache.filter(p=>!q||p.toLowerCase().includes(q)).slice(0,200);el.hidden=false;el.innerHTML=items.length?items.map(p=>`<button data-ctxadd="${esc(p)}" ${have.has(p)?'disabled style="opacity:.5"':''}>${have.has(p)?'✓ ':''}${esc(p)}</button>`).join(''):'<p class="lab" style="padding:10px">No matching files.</p>'}
+async function addCtx(path){const r=ensureRoom();r.ctx=r.ctx||[];if(r.ctx.length>=MAX_CTX)return toast(`Up to ${MAX_CTX} files per room.`);if(r.ctx.some(d=>d.path===path))return;
+  toast(`Loading ${path}…`);try{const t=await ghFile(path);r.ctx.push({path,text:t.slice(0,MAX_CTX_CHARS),trunc:t.length>MAX_CTX_CHARS,at:Date.now()});saveRooms(true);toast(`${path} added — members will read it.`);openRoomSheet();drawCtxList()}catch(e){toast(`Couldn't load ${path}: ${e.message}`,4500)}}
+
+/* ───────── track record sheet ───────── */
+function openTrack(){
+  const all=PREDS,st=stats(all),due=all.filter(isDue),open=all.filter(p=>p.outcome===null&&!isDue(p)),done=all.filter(p=>p.outcome!==null);
+  const members=[...new Set(all.flatMap(p=>p.supporters||[]))];
+  const mrows=members.map(n=>({n,st:stats(all.filter(p=>(p.supporters||[]).includes(n)))})).filter(x=>x.st);
+  const card=(p,showBtns)=>`<div class="pred ${isDue(p)?'due':''}"><p>${esc(p.claim)}</p><small>${p.conf}% · check by ${esc(p.checkBy||'—')} · ${esc(p.q)}${p.supporters?.length?' · backed by '+esc(p.supporters.join(', ')):''}</small>${showBtns?`<div class="acts"><button class="btn" data-resolve="${p.id}" data-out="1">Came true</button><button class="btn" data-resolve="${p.id}" data-out="0">Wrong</button><button class="btn" data-resolve="${p.id}" data-out="x">Can't tell</button></div>`:`<small><b>${p.outcome===true?'✓ came true':p.outcome===false?'✗ wrong':'— unclear'}</b> <button class="btn" style="min-height:30px;padding:2px 8px;margin-left:6px" data-resolve="${p.id}" data-out="reopen">Reopen</button></small>`}</div>`;
+  openSheet(`<h3 class="serif">Track record</h3>
+  <p class="lab" style="margin-top:0">Every ruling logs its checkable predictions here. Mark them when the time comes — the council's calibration builds up over time.</p>
+  ${st?`<div class="tr-stat"><div><b>${st.rate}%</b><span>came true (${st.hits}/${st.n})</span></div><div><b>${st.avgConf}%</b><span>average confidence</span></div><div><b>${st.brier}</b><span>Brier score (lower is better)</span></div></div>
+  <p class="lab">${st.avgConf-st.rate>10?'The council has been <b>overconfident</b> so far.':st.rate-st.avgConf>10?'The council has been <b>underconfident</b> so far.':'Confidence and results roughly match so far.'}${st.n<10?' (Too few results to read much into yet.)':''}</p>`:'<p class="lab">No results yet — predictions appear after Council rulings.</p>'}
+  ${mrows.length?`<h4>By member (predictions they backed)</h4>${mrows.map(x=>`<div class="ctxf" style="font-family:inherit"><span><b>${esc(x.n)}</b></span><small>${x.st.rate}% right of ${x.st.n} · Brier ${x.st.brier}</small></div>`).join('')}`:''}
+  ${due.length?`<h4>Due now (${due.length})</h4>${due.map(p=>card(p,true)).join('')}`:''}
+  ${open.length?`<h4>Waiting (${open.length})</h4>${open.map(p=>card(p,true)).join('')}`:''}
+  ${done.length?`<h4>Resolved (${done.length})</h4>${done.map(p=>card(p,false)).join('')}`:''}`);
+}
+function trackMarkdown(){const st=stats(PREDS);let s=`# Council track record\n\nUpdated ${today()} · The Council ${VERSION}\n\n`;if(st)s+=`- Resolved: ${st.n} · came true: ${st.rate}% · average confidence: ${st.avgConf}% · Brier: ${st.brier}\n\n`;s+='| Claim | Confidence | Check by | Backed by | Outcome |\n|---|---|---|---|---|\n';for(const p of PREDS)s+=`| ${p.claim.replace(/\|/g,'/')} | ${p.conf}% | ${p.checkBy||'—'} | ${(p.supporters||[]).join(', ')} | ${p.outcome===true?'came true':p.outcome===false?'wrong':p.outcome==='x'?'unclear':'open'} |\n`;return s}
+async function ghSaveTrack(){const g=S.gh;if(!g.token||!g.repo||!g.auto)return;const dir=(g.dir||'').replace(/^\/+|\/+$/g,'');const url=ghURL(`${dir?dir+'/':''}track-record.md`),branch=g.branch||'main';
+  try{const body={message:'council: track record',content:b64(trackMarkdown()),branch};const g2=await fetch(url+'?ref='+encodeURIComponent(branch),{headers:ghHeaders()});if(g2.ok)body.sha=(await g2.json()).sha;await fetch(url,{method:'PUT',headers:ghHeaders(),body:JSON.stringify(body)})}catch{}}
+
 function rename(){const r=ensureRoom();const t=prompt('Room name',roomTitle(r));if(t!==null){r.title=t.trim();saveRooms(true);drawAll()}}
 
 /* ───────── main events ───────── */
@@ -829,14 +990,17 @@ inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('
 $('#send').addEventListener('click',send);
 $('#attach').addEventListener('click',()=>$('#file').click());
 $('#file').addEventListener('change',async e=>{const f=[...e.target.files];e.target.value='';if(f.length)await addFiles(f)});
+$('#appealBar').addEventListener('click',e=>{if(e.target.closest('[data-cancelappeal]')){appealOf=null;drawAppealBar()}});
 $('#tray').addEventListener('click',e=>{const b=e.target.closest('[data-unpend]');if(b){pending=pending.filter(a=>a.id!==b.dataset.unpend);ATT.delete(b.dataset.unpend);drawTray()}});
 $('#talk').addEventListener('click',letThemTalk);
 $('#roomsBtn').addEventListener('click',openRooms);
 $('#setBtn').addEventListener('click',openSettings);
 $('#seatsBtn').addEventListener('click',openSeats);
-$('#title').addEventListener('click',rename);
+$('#title').addEventListener('click',openRoomSheet);
 $('#bar1').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.mode){S.mode=b.dataset.mode;saveS();drawAll()}
+  if(b.id==='len'){S.length={brief:'normal',normal:'deep',deep:'brief'}[S.length]||'normal';saveS();drawAll();toast(`Answer length: ${L().label}`)}
+  if(b.id==='web'){S.web=!S.web;saveS();drawAll();toast(S.web?'Web research on: Gemini searches first and briefs the council.':'Web research off.')}
   if(b.dataset.mention){const v=inp.value;inp.value=(v&&!/\s$/.test(v)?v+' ':v)+'@'+b.dataset.mention+' ';inp.focus();grow()}});
 list.addEventListener('click',e=>{
   const c=e.target.closest('[data-jump]');
@@ -845,6 +1009,9 @@ list.addEventListener('click',e=>{
     const el=m&&list.querySelector(`[data-id="${m.id}"]`);if(el){el.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}return}
   const rb=e.target.closest('[data-retry]');if(rb){retry(rb.dataset.retry);return}
   const sg=e.target.closest('[data-sugg]');if(sg){inp.value=sg.dataset.sugg;grow();inp.focus();return}
+  const ap=e.target.closest('[data-appeal]');if(ap){if(busy)return;appealOf=ap.dataset.appeal;drawAppealBar();inp.focus();toBottom(true);return}
+  const ad=e.target.closest('[data-askd]');if(ad){S.mode='chat';saveS();drawAll();inp.value=`@${ad.dataset.askd} Please expand on your dissent: what would have to be true for you to be right, and what evidence would change your mind? `;grow();inp.focus();return}
+  const tr=e.target.closest('[data-act="track"]');if(tr){openTrack();return}
   const vw=e.target.closest('[data-view]');if(vw){const u=ATT.get(vw.dataset.view);if(u)openSheet(`<div class="viewer"><img src="${u}" alt=""></div>`);return}
   const ac=e.target.closest('[data-act="settings"]');if(ac)openSettings();
 });
@@ -853,6 +1020,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)saveRooms(t
 
 /* boot */
 setBusy(false);ensureRoom();drawAll();if(cur().messages.length)toBottom(true);
+{const d=PREDS.filter(isDue).length;if(d)setTimeout(()=>toast(`${d} council prediction${d>1?'s are':' is'} due — open ☰ → Track record to mark ${d>1?'them':'it'}.`,6000),800)}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 window.__council={get S(){return S},get rooms(){return rooms}};
 }
