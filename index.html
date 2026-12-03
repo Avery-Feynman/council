@@ -203,7 +203,7 @@ footer{background:var(--bg2);border-top:1px solid var(--line);padding:8px 10px c
 <script type="module">
 {
 /* ───────── constants ───────── */
-const VERSION = '1.0.3';
+const VERSION = '1.0.4';
 const PROV = {
   openai:   {label:'OpenAI', def:'gpt-6.2-sol', keyHelp:'platform.openai.com → API keys'},
   anthropic:{label:'Anthropic', def:'claude-sonnet-5-5', keyHelp:'console.anthropic.com → API keys'},
@@ -295,7 +295,10 @@ function persona(seat){
   const others=active().filter(s=>s.id!==seat.id).map(s=>`${s.name} (${s.role})`).join(', ');
   return `You are ${seat.name}, one member of a private council that meets in a group chat. The human who convened it is ${S.userName}. The other members are other AI models: ${others||'none today'}.
 Your seat: ${seat.role}. ${seat.charter}
-Speak only as ${seat.name}. Never write lines for the other members or for ${S.userName}, and do not begin your reply with your own name. Be candid: disagree when you disagree, and say plainly what you don't know. Use Markdown sparingly.`;
+Speak only as ${seat.name}. Never write lines for the other members or for ${S.userName}, and do not begin your reply with your own name.
+Only refer to what is actually in the transcript. If a member hasn't spoken, don't mention them, guess their views or predict what they will say. Don't invent a project, plan or topic that ${S.userName} hasn't raised.
+Match the register of the message: a greeting or small talk gets a short, natural reply in your own voice. Bring your seat's perspective when there is a real question to work on.
+Be candid: disagree when you disagree, and say plainly what you don't know. Use Markdown sparingly.`;
 }
 const limitFor = seat => seat.provider==='local'?5000:60000;
 
@@ -421,7 +424,7 @@ function mk(room,o){const m=Object.assign({id:uid(),ts:Date.now()},o);room.messa
 function mentioned(text){const out=[];const re=/@([\p{L}\p{N}_-]+)/gu;let m;while((m=re.exec(text))){const s=active().find(x=>x.name.toLowerCase()===m[1].toLowerCase()||x.code.toLowerCase()===m[1].toLowerCase());if(s&&!out.includes(s))out.push(s)}return out}
 function rotated(room,list){if(!list.length)return list;const k=(room.rot=(room.rot||0)+1)%list.length;return list.slice(k).concat(list.slice(0,k))}
 function usable(list){const ok=list.filter(ready),skip=list.filter(s=>!ready(s));if(skip.length)toast(`Skipped ${skip.map(s=>s.name).join(', ')} — ${skip.some(s=>s.provider==='local')?'no WebGPU or ':''}no API key yet.`);return ok}
-async function runChat(room,targets,floor){
+async function runChat(room,targets,floor,direct){
   const seats=usable(targets);if(!seats.length){needKeys();return}
   for(const seat of seats){
     if(ctrl.signal.aborted)break;
@@ -430,7 +433,7 @@ async function runChat(room,targets,floor){
       const idx=room.messages.indexOf(msg);
       const ask=floor
         ?`${S.userName} has opened the floor for the members to talk among themselves. It's your turn, ${seat.name}: respond to the most recent points from the other members — challenge, build or concede, naming who you're answering. Usually 40–140 words. If you genuinely have nothing to add, say so in one line.`
-        :`It's your turn, ${seat.name}. Reply to the room. React to what has already been said — agree, push back or build on it, naming who you're answering — and don't repeat points already made. Usually 40–160 words unless ${S.userName} asks for depth.`;
+        :`${direct?`${S.userName} addressed you directly, ${seat.name}. Answer them.`:`It's your turn, ${seat.name}. Reply to ${S.userName}'s latest message.`} If other members have already replied this turn, react to what they actually said — agree, push back or build on it, naming who you're answering — and don't repeat points already made. Keep casual messages casual (a sentence or two); for real questions usually 40–160 words unless ${S.userName} asks for depth.`;
       return {system:persona(seat),user:`Room transcript so far:\n\n${transcript(room.messages.slice(0,idx),limitFor(seat))}\n\n---\n${ask}`};
     });
   }
@@ -485,7 +488,7 @@ async function send(){
   ctrl=new AbortController();setBusy(true);
   try{
     if(S.mode==='council')await runCouncil(room,text);
-    else{const m=mentioned(text);await runChat(room,m.length?m:rotated(room,active()))}
+    else{const m=mentioned(text);await runChat(room,m.length?m:rotated(room,active()),false,m.length>0)}
   }finally{setBusy(false);ctrl=null;drawAll();saveRooms(true);autoSave(room)}
 }
 async function letThemTalk(){
@@ -499,7 +502,7 @@ async function retry(id){
   if(!seat){toast('That seat no longer exists.');return}
   if(m.kind!=='chat'){toast('Council rounds can\'t be retried one by one — ask the question again.');return}
   ctrl=new AbortController();setBusy(true);
-  try{await speak(room,seat,m,()=>{const idx=room.messages.indexOf(m);return{system:persona(seat),user:`Room transcript so far:\n\n${transcript(room.messages.slice(0,idx),limitFor(seat))}\n\n---\nIt's your turn, ${seat.name}. Reply to the room, reacting to what has been said. Usually 40–160 words.`}})}
+  try{await speak(room,seat,m,()=>{const idx=room.messages.indexOf(m);return{system:persona(seat),user:`Room transcript so far:\n\n${transcript(room.messages.slice(0,idx),limitFor(seat))}\n\n---\nIt's your turn, ${seat.name}. Reply to ${S.userName}'s latest message, reacting only to what has actually been said. Keep casual messages casual; for real questions usually 40–160 words.`}})}
   finally{setBusy(false);ctrl=null;saveRooms(true);autoSave(room)}
 }
 function needKeys(){toast('No council member is ready — add an API key in Settings.');openSettings()}
