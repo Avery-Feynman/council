@@ -1,13 +1,13 @@
 # The Council
 
-A private chat room on your phone where you, ChatGPT, Claude, Gemini, Grok and Mistral talk together.
+A private chat room on your phone where you, ChatGPT, Claude, Gemini, Grok, Mistral and OpenRouter's free models talk together.
 
 - **Chat mode.** Everyone answers in turn, and each member sees what the others said. `@Claude` asks one member. **Let them talk ↻** lets the members respond to each other without you.
 - **Council mode.** A formal session in three steps:
   1. Sealed opening statements, written in parallel. No member sees the others.
   2. Cross-examination, citing each other's docket tags.
   3. A ruling from the Chair with a confidence level, consensus points, open disputes, a recorded dissent, and tappable receipts like `CLA·I`.
-- **Seats.** Every seat has its own model and a charter you can edit. The defaults are Empiricist, Systems Analyst, Pragmatist, Contrarian and Historian. You can add, remove or re-power seats.
+- **Seats.** Every seat has its own model and a charter you can edit. The defaults are Empiricist, Systems Analyst, Pragmatist, Contrarian, Historian and Ethicist. You can add, remove or re-power seats.
 - **GitHub.** After every turn, each room is saved as Markdown to your repo (Omnibrain).
 - **Privacy.** Everything stays on the phone: rooms, keys and settings. Each API key is sent only to its own company, and there is no server in between.
 - **On-device seat (experimental).** A small open model can run on the phone itself through WebGPU.
@@ -27,7 +27,8 @@ The app is a set of static files. It has to be served over https once so your ph
    - Anthropic: console.anthropic.com → API keys
    - Google Gemini: aistudio.google.com → Get API key
    - xAI: console.x.ai → API keys
-   - Mistral: console.mistral.ai → API keys (free mode, no card)
+   - OpenRouter: openrouter.ai → Keys (free models ending in `:free`, about 50 requests a day)
+   - Mistral: console.mistral.ai → API keys (API needs pay-as-you-go credits)
 
    Any subset works. Members without a key are skipped.
 
