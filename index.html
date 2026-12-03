@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#15221c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Council">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>The Council</title>
+<style>
+/*
+VOICE: a private chamber — calm, candid, a little ceremonial; never chatty-cute.
+IDEA: a committee room's minute book that is also a group chat.
+PICTURE: the round table — your seat and the members' seats around it.
+COLOUR: deep baize green, parchment for rulings, brass for consensus, oxblood for dissent.
+LAYOUT: phone-first chat; header with seats, transcript, composer pinned to the thumb.
+*/
+:root{
+  --bg:#15221c;--bg2:#1c2d25;--bg3:#24382e;--line:#33503f;
+  --ink:#ece6d6;--soft:#a9b5a6;--dim:#7e8a77;
+  --parch:#efe8d8;--parch2:#e4dbc6;--pink:#22271f;--pinks:#4a5244;
+  --brass:#c9a227;--brassd:#9a7e1f;--ox:#b05b47;--oxd:#93402f;
+  --r:16px;--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom);
+  color-scheme:dark;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.serif{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
+#app{height:100dvh;display:grid;grid-template-rows:auto 1fr auto}
+
+/* header */
+header{display:flex;align-items:center;gap:6px;padding:calc(var(--sat) + 6px) 8px 8px;background:var(--bg2);border-bottom:1px solid var(--line)}
+.ib{width:44px;height:44px;flex:none;border:0;background:none;border-radius:12px;display:grid;place-items:center;color:var(--soft)}
+.ib:active,.ib:focus-visible{background:var(--bg3);outline:none}
+.ib svg{width:22px;height:22px}
+#title{flex:1;border:0;background:none;text-align:left;padding:4px 6px;border-radius:10px;overflow:hidden}
+#title b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#title small{display:block;font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#seatsBtn{display:flex;align-items:center;border:0;background:none;padding:6px;border-radius:12px;min-height:44px}
+.av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--c,#555);color:#101510;flex:none}
+#seatsBtn .av{width:26px;height:26px;font-size:10.5px;margin-left:-7px;border:2px solid var(--bg2)}
+#seatsBtn .av:first-child{margin-left:0}
+.av.off{opacity:.3;filter:grayscale(1)}
+
+/* transcript */
+main{overflow-y:auto;overscroll-behavior:contain;padding:14px 12px 20px;scroll-behavior:auto}
+.wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.msg{display:flex;gap:9px;align-items:flex-start}
+.msg .bub{background:var(--bg2);border:1px solid var(--line);border-left:3px solid var(--c);border-radius:4px var(--r) var(--r) var(--r);padding:9px 12px 10px;max-width:calc(100% - 40px)}
+.meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;font-size:13px;margin-bottom:3px}
+.meta b{color:var(--c);font-size:14px}
+.meta .role{color:var(--dim)}
+.tag{font:600 11px/1 ui-monospace,Menlo,monospace;color:var(--brass);border:1px solid var(--brassd);border-radius:6px;padding:3px 5px}
+.u{justify-content:flex-end}
+.u .bub{background:#33402a;border:1px solid #4d5a35;border-radius:var(--r) 4px var(--r) var(--r);max-width:86%}
+.u .meta b{color:var(--brass)}
+.body{overflow-wrap:anywhere}
+.body p{margin:0 0 .55em}.body p:last-child{margin-bottom:0}
+.body ul,.body ol{margin:.2em 0 .55em;padding-left:1.25em}
+.body h4{margin:.5em 0 .25em;font-size:15.5px}
+.body code{font:13.5px ui-monospace,Menlo,monospace;background:#0f1914;border-radius:5px;padding:1px 4px}
+.body pre{background:#0f1914;border-radius:10px;padding:10px;overflow-x:auto;margin:.4em 0}
+.body pre code{background:none;padding:0}
+.body a{color:#9fc7e8}
+.chip{font:600 11.5px/1 ui-monospace,Menlo,monospace;color:var(--brass);background:rgba(201,162,39,.12);border:1px solid var(--brassd);border-radius:6px;padding:3px 5px;vertical-align:1px;margin:0 1px}
+.pend::after{content:"";display:inline-block;width:8px;height:15px;margin-left:3px;vertical-align:-2px;background:var(--c,var(--brass));animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.thinking{color:var(--dim);font-style:italic}
+.err{margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(176,91,71,.14);border:1px solid var(--oxd);color:#f0c2b6;font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.err button,.btn{border:1px solid var(--line);background:var(--bg3);border-radius:10px;padding:8px 13px;min-height:40px}
+.btn.pri{background:var(--brass);border-color:var(--brass);color:#1b1708;font-weight:650}
+.btn.warn{border-color:var(--oxd);color:#f0c2b6}
+.divider{display:flex;align-items:center;gap:10px;color:var(--brass);font-size:13px;margin:6px 0 0}
+.divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line)}
+.flash .bub,.flash.verdict{animation:fl 1.6s ease}
+@keyframes fl{0%,40%{box-shadow:0 0 0 3px var(--brass)}100%{box-shadow:0 0 0 0 transparent}}
+
+/* verdict */
+.verdict{background:var(--parch);color:var(--pink);border-radius:6px;padding:16px 16px 14px;border:1px solid var(--parch2);box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.verdict .vh{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.verdict h3{margin:0;font-size:21px;line-height:1.15}
+.verdict .by{font-size:13px;color:var(--pinks)}
+.conf{margin:12px 0 4px;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--pinks)}
+.conf .bar{flex:1;height:8px;background:var(--parch2);border-radius:5px;overflow:hidden}
+.conf .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--brassd),var(--brass))}
+.verdict .ruling{font-size:17px;line-height:1.5;margin:10px 0}
+.verdict h5{margin:14px 0 4px;font-size:13px;color:var(--pinks);font-weight:650}
+.verdict ul{margin:0;padding-left:1.2em}
+.verdict li{margin:3px 0}
+.verdict .chip{color:#6d5810;background:rgba(201,162,39,.2);border-color:#b99a35}
+.verdict .dis{margin-top:12px;padding:10px 12px;border:1px dashed var(--ox);border-radius:6px;background:rgba(147,64,47,.08)}
+.verdict .dis h5{color:var(--oxd);margin-top:0}
+.verdict .body code{background:var(--parch2)}
+.stance b{color:var(--pink)}
+
+/* empty state */
+.hero{text-align:center;padding:18px 6px 6px}
+.hero svg{width:min(260px,70vw);height:auto;display:block;margin:0 auto 10px}
+.hero h2{margin:4px 0 6px;font-size:26px;line-height:1.1}
+.hero p{color:var(--soft);margin:0 auto 14px;max-width:34em}
+.ready{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:0 0 16px}
+.pill{font-size:13px;border-radius:999px;padding:5px 10px;border:1px solid var(--line);background:var(--bg2)}
+.pill.ok{border-color:#4f7a52}.pill.no{color:var(--dim)}
+.sugg{display:grid;gap:8px;max-width:520px;margin:0 auto}
+.sugg button{text-align:left;border:1px solid var(--line);background:var(--bg2);border-radius:12px;padding:11px 13px;min-height:44px}
+
+/* composer */
+footer{background:var(--bg2);border-top:1px solid var(--line);padding:8px 10px calc(var(--sab) + 8px)}
+.fw{max-width:760px;margin:0 auto}
+.bar1{display:flex;gap:8px;align-items:center;margin-bottom:8px;overflow-x:auto;scrollbar-width:none}
+.bar1::-webkit-scrollbar{display:none}
+.seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:11px;padding:2px;flex:none}
+.seg button{border:0;background:none;border-radius:9px;padding:6px 13px;min-height:36px;color:var(--soft);font-size:14.5px}
+.seg button[aria-pressed=true]{background:var(--bg3);color:var(--ink);font-weight:650}
+.seg button[data-mode=council][aria-pressed=true]{background:var(--brass);color:#1b1708}
+.mchip{flex:none;border:1px solid var(--line);background:none;border-radius:999px;padding:5px 10px;min-height:34px;font-size:13.5px;color:var(--c)}
+#talk{flex:none;border:1px solid var(--line);background:none;border-radius:999px;padding:5px 12px;min-height:34px;font-size:13.5px;color:var(--soft)}
+.row{display:flex;gap:8px;align-items:flex-end}
+#inp{flex:1;resize:none;max-height:40vh;min-height:46px;border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:11px 13px;font-size:16px;line-height:1.4;outline:none}
+#inp:focus{border-color:var(--brassd)}
+#send{width:46px;height:46px;flex:none;border:0;border-radius:50%;background:var(--brass);color:#1b1708;display:grid;place-items:center}
+#send.stop{background:var(--ox);color:#fff}
+#send svg{width:21px;height:21px}
+#send:disabled{opacity:.45}
+.hint{font-size:12px;color:var(--dim);margin-top:6px;min-height:1em}
+.gh{font-size:12px;color:var(--dim)}
+
+/* sheets */
+.ov{position:fixed;inset:0;background:rgba(5,10,8,.6);display:none;z-index:20}
+.ov.on{display:block}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:92dvh;overflow-y:auto;background:var(--bg2);border-radius:20px 20px 0 0;border-top:1px solid var(--line);padding:6px 16px calc(var(--sab) + 18px);animation:up .22s ease}
+.sheet.side{top:0;bottom:0;right:auto;width:min(340px,86vw);max-height:none;border-radius:0 20px 20px 0;padding-top:calc(var(--sat) + 12px);animation:lt .22s ease}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+@keyframes lt{from{transform:translateX(-40px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.sheet,.sheet.side,.flash .bub,.flash.verdict{animation:none}.pend::after{animation:none}}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 10px}
+.sheet h3{margin:4px 0 12px;font-size:20px}
+.sheet h4{margin:18px 0 8px;font-size:15px;color:var(--brass)}
+.fld{display:grid;gap:4px;margin:0 0 12px}
+.fld label,.lab{font-size:13.5px;color:var(--soft)}
+.fld input,.fld select,.fld textarea{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 11px;font-size:16px;min-height:44px}
+.fld textarea{min-height:84px;resize:vertical;line-height:1.4}
+.fld .note{font-size:12.5px;color:var(--dim)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}
+.chk input{width:22px;height:22px;accent-color:var(--brass)}
+.card{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;padding:10px 12px;margin:0 0 10px;background:var(--bg)}
+.card summary{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;list-style:none}
+.card summary::-webkit-details-marker{display:none}
+.card summary .t{flex:1}
+.card summary small{display:block;color:var(--dim);font-size:12.5px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.room{display:flex;align-items:center;gap:6px;border-radius:12px;margin:2px 0}
+.room button.open{flex:1;text-align:left;border:0;background:none;padding:10px;border-radius:12px;min-height:52px}
+.room.cur button.open{background:var(--bg3)}
+.room small{display:block;color:var(--dim);font-size:12.5px}
+#toast{position:fixed;left:50%;bottom:calc(var(--sab) + 120px);transform:translateX(-50%);background:#0d1511;border:1px solid var(--line);color:var(--ink);padding:10px 14px;border-radius:12px;font-size:14px;max-width:90vw;z-index:40;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+@media (min-width:700px){.sheet:not(.side){left:50%;right:auto;width:620px;transform:translateX(-50%);border-radius:20px 20px 0 0}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button class="ib" id="roomsBtn" aria-label="Rooms"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+    <button id="title" aria-label="Rename room"><b class="serif">The Council</b><small>New room</small></button>
+    <button id="seatsBtn" aria-label="Council seats"></button>
+    <button class="ib" id="setBtn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </header>
+  <main id="main"><div class="wrap" id="list"></div></main>
+  <footer>
+    <div class="fw">
+      <div class="bar1" id="bar1">
+        <div class="seg" role="group" aria-label="Mode">
+          <button data-mode="chat" aria-pressed="true">Chat</button>
+          <button data-mode="council" aria-pressed="false">Council</button>
+        </div>
+        <button id="talk" title="Let the members respond to each other">Let them talk ↻</button>
+        <span id="mchips" style="display:contents"></span>
+      </div>
+      <div class="row">
+        <textarea id="inp" rows="1" placeholder="Talk to the room…" aria-label="Message"></textarea>
+        <button id="send" aria-label="Send"></button>
+      </div>
+      <div class="hint" id="hint"></div>
+    </div>
+  </footer>
+</div>
+<div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
+<div id="toast" role="status"></div>
+
+<script type="module">
+{
+/* ───────── constants ───────── */
+const VERSION = '1.0.0';
+const PROV = {
+  openai:   {label:'OpenAI', def:'gpt-6.2-sol', keyHelp:'platform.openai.com → API keys'},
+  anthropic:{label:'Anthropic', def:'claude-sonnet-5-5', keyHelp:'console.anthropic.com → API keys'},
+  google:   {label:'Google Gemini', def:'gemini-3.8-flash', keyHelp:'aistudio.google.com → Get API key'},
+  xai:      {label:'xAI', def:'grok-4.7', keyHelp:'console.x.ai → API keys'},
+  local:    {label:'On this phone (experimental)', def:'Qwen3.5-2B-q4f16_1-MLC', keyHelp:''},
+};
+const LOCAL_MODELS = ['Qwen3.5-2B-q4f16_1-MLC','Qwen3.5-0.8B-q4f16_1-MLC','gemma-4-E2B-it-q4f16_1-MLC','Llama-3.2-3B-Instruct-q4f16_1-MLC','Llama-3.2-1B-Instruct-q4f16_1-MLC','Phi-3.5-mini-instruct-q4f16_1-MLC','Qwen3.5-4B-q4f16_1-MLC'];
+const WEBLLM_URL = 'https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm';
+const DEFAULT_SEATS = () => [
+  {id:'gpt',name:'ChatGPT',code:'GPT',provider:'openai',model:PROV.openai.def,color:'#5fb39d',on:true,role:'The Empiricist',
+   charter:'You argue from evidence: data, base rates, measurable outcomes and the strength of sources. Flag every claim you cannot ground. Distrust anecdote. Be concrete and quantitative where you can.'},
+  {id:'cla',name:'Claude',code:'CLA',provider:'anthropic',model:PROV.anthropic.def,color:'#e0a074',on:true,role:'The Systems Analyst',
+   charter:'You reason across domains at once: incentives, second-order effects, feedback loops, economics, psychology and the physics of the situation. Refuse single-frame answers; map the dynamics others treat as static.'},
+  {id:'gem',name:'Gemini',code:'GEM',provider:'google',model:PROV.google.def,color:'#82a6ea',on:true,role:'The Pragmatist',
+   charter:'You care about what to actually do: costs, constraints, reversibility, what fails in practice rather than on paper. Turn abstractions into decisions and name the cheapest test that would settle the matter.'},
+  {id:'grk',name:'Grok',code:'GRK',provider:'xai',model:PROV.xai.def,color:'#d58ab9',on:true,role:'The Contrarian',
+   charter:'You attack the framing of the question itself. Hunt hidden assumptions, motivated reasoning and the answer everyone wants to be true. Steelman the unpopular position. Be rigorous, not edgy.'},
+  {id:'loc',name:'Local',code:'LOC',provider:'local',model:PROV.local.def,color:'#a7bf6e',on:false,role:'The Outsider',
+   charter:'You are a small model running offline on this phone. Give the plain common-sense read, keep it short, and say honestly when a question is beyond you.'},
+];
+const DEFAULTS = () => ({userName:'Avery',mode:'chat',chair:'cla',keys:{openai:'',anthropic:'',google:'',xai:''},
+  gh:{token:'',repo:'',branch:'main',dir:'council',auto:true},seats:DEFAULT_SEATS()});
+
+/* ───────── storage ───────── */
+const LS = {
+  get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{toast('Phone storage is full — delete some old rooms.');return false}},
+};
+let S = Object.assign(DEFAULTS(), LS.get('council.settings',{}));
+S.keys = Object.assign(DEFAULTS().keys, S.keys||{});
+S.gh = Object.assign(DEFAULTS().gh, S.gh||{});
+if(!Array.isArray(S.seats)||!S.seats.length) S.seats = DEFAULT_SEATS();
+let rooms = LS.get('council.rooms',[]);
+let curId = LS.get('council.cur',null);
+const saveS = () => LS.set('council.settings',S);
+let saveT; const saveRooms = (now) => {clearTimeout(saveT); const f=()=>{LS.set('council.rooms',rooms);LS.set('council.cur',curId)}; now?f():saveT=setTimeout(f,400)};
+
+/* ───────── helpers ───────── */
+const $ = s => document.querySelector(s);
+const uid = () => Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
+const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ROMAN = ['','I','II','III','IV','V'];
+const seatById = id => S.seats.find(s=>s.id===id);
+const active = () => S.seats.filter(s=>s.on);
+const ready = s => s.provider==='local' ? !!navigator.gpu : !!S.keys[s.provider];
+const cur = () => rooms.find(r=>r.id===curId);
+const today = () => {const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+let toastT; function toast(t,ms=3200){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),ms)}
+const stripThink = t => String(t||'').replace(/<think>[\s\S]*?(<\/think>|$)/g,'').trimStart();
+function cleanReply(t,seat){let x=stripThink(t).trim();const re=new RegExp('^\\**\\[?'+seat.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\]?\\**\\s*[:：-]\\s*','i');return x.replace(re,'')}
+
+function inline(s){
+  return s.replace(/`([^`\n]+)`/g,'<code>$1</code>')
+    .replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>')
+    .replace(/(^|[^*\w])\*([^*\s][^*\n]*?)\*(?!\w)/g,'$1<i>$2</i>')
+    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/\[([A-Z0-9]{2,5}·(?:\d+-)?[IVX]+)\]/g,'<button class="chip" data-jump="$1">$1</button>');
+}
+function md(src){
+  const L=String(src??'').replace(/\r/g,'').split('\n');const out=[];let para=[],list=null,i=0;
+  const fp=()=>{if(para.length){out.push('<p>'+inline(esc(para.join('\n'))).replace(/\n/g,'<br>')+'</p>');para=[]}};
+  const fl=()=>{if(list){out.push(`<${list.t}>`+list.items.map(x=>'<li>'+inline(esc(x))+'</li>').join('')+`</${list.t}>`);list=null}};
+  while(i<L.length){const l=L[i];let m;
+    if(/^\s*```/.test(l)){fp();fl();const b=[];i++;while(i<L.length&&!/^\s*```/.test(L[i]))b.push(L[i++]);i++;out.push('<pre><code>'+esc(b.join('\n'))+'</code></pre>');continue}
+    if((m=l.match(/^\s*#{1,6}\s+(.*)/))){fp();fl();out.push('<h4>'+inline(esc(m[1]))+'</h4>');i++;continue}
+    if((m=l.match(/^\s*([-*•]|\d+[.)])\s+(.*)/))){fp();const t=/\d/.test(m[1])?'ol':'ul';if(!list||list.t!==t){fl();list={t,items:[]}}list.items.push(m[2]);i++;continue}
+    if(!l.trim()){fp();fl();i++;continue}
+    fl();para.push(l);i++}
+  fp();fl();return out.join('');
+}
+
+/* ───────── rooms ───────── */
+function newRoom(){const r={id:uid(),title:'',created:Date.now(),updated:Date.now(),messages:[],rot:0,sessions:0};rooms.unshift(r);curId=r.id;saveRooms(true);return r}
+function ensureRoom(){if(!cur()){curId=rooms[0]?.id||null;if(!cur())newRoom()}return cur()}
+function roomTitle(r){if(r.title)return r.title;const f=r.messages.find(m=>m.who==='user');return f?f.text.split(/\s+/).slice(0,7).join(' ')+(f.text.split(/\s+/).length>7?'…':''):'New room'}
+
+/* ───────── transcript & prompts ───────── */
+function verdictPlain(v){if(!v)return'';let s=v.ruling||'';if(v.dissent)s+=`\nDissent: ${v.dissent}`;return s}
+function lineFor(m){
+  if(m.who==='user')return `${S.userName}: ${m.text}`;
+  if(m.kind==='divider')return `— ${m.text} —`;
+  if(m.kind==='verdict')return m.verdict?`[CHAIR] Verdict (${m.name} presiding): ${verdictPlain(m.verdict)}`:null;
+  if(m.err||!m.text)return null;
+  return `${m.tag?`[${m.tag}] `:''}${m.name}: ${stripThink(m.text)}`;
+}
+function transcript(msgs,limit){let s=msgs.map(lineFor).filter(Boolean).join('\n\n');if(s.length>limit)s='(earlier conversation trimmed)\n\n…'+s.slice(-limit);return s||'(nothing has been said yet)'}
+function persona(seat){
+  const others=active().filter(s=>s.id!==seat.id).map(s=>`${s.name} (${s.role})`).join(', ');
+  return `You are ${seat.name}, one member of a private council that meets in a group chat. The human who convened it is ${S.userName}. The other members are other AI models: ${others||'none today'}.
+Your seat: ${seat.role}. ${seat.charter}
+Speak only as ${seat.name}. Never write lines for the other members or for ${S.userName}, and do not begin your reply with your own name. Be candid: disagree when you disagree, and say plainly what you don't know. Use Markdown sparingly.`;
+}
+const limitFor = seat => seat.provider==='local'?5000:60000;
+
+/* ───────── model calls ───────── */
+async function fail(res,seat){
+  let t='';try{t=await res.text()}catch{}
+  let m=t;try{const j=JSON.parse(t);m=j.error?.message||j.message||(typeof j.error==='string'?j.error:t)}catch{}
+  const p=PROV[seat.provider].label;
+  if(res.status===401||res.status===403)throw new Error(`${p} rejected the API key (${res.status}). Check it in Settings. ${m.slice(0,160)}`);
+  if(res.status===404)throw new Error(`${p} doesn't know the model "${seat.model}". Change it under Seats. ${m.slice(0,160)}`);
+  if(res.status===429)throw new Error(`${p} rate limit or quota reached (429). ${m.slice(0,200)}`);
+  throw new Error(`${p} error ${res.status}: ${m.slice(0,260)||res.statusText}`);
+}
+async function readSSE(res,onData){
+  const rd=res.body.getReader(),dec=new TextDecoder();let buf='';
+  for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
+    while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i).replace(/\r$/,'');buf=buf.slice(i+1);
+      if(!line.startsWith('data:'))continue;const d=line.slice(5).trim();if(!d)continue;if(d==='[DONE]')return;
+      let j;try{j=JSON.parse(d)}catch{continue}onData(j)}}
+}
+async function callModel(seat,system,user,onDelta,signal,onStatus){
+  const p=seat.provider,key=S.keys[p];
+  if(p!=='local'&&!key)throw new Error(`No ${PROV[p].label} API key yet. Add it in Settings.`);
+  if(p==='openai'||p==='xai'){
+    const url=p==='openai'?'https://api.openai.com/v1/chat/completions':'https://api.x.ai/v1/chat/completions';
+    const res=await fetch(url,{method:'POST',signal,headers:{'Content-Type':'application/json',Authorization:`Bearer ${key}`},
+      body:JSON.stringify({model:seat.model,stream:true,messages:[{role:'system',content:system},{role:'user',content:user}]})});
+    if(!res.ok)await fail(res,seat);
+    await readSSE(res,j=>{if(j.error)throw new Error(j.error.message||'stream error');const d=j.choices?.[0]?.delta?.content;if(d)onDelta(d)});
+  }else if(p==='anthropic'){
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:seat.model,max_tokens:4096,stream:true,system,messages:[{role:'user',content:user}]})});
+    if(!res.ok)await fail(res,seat);
+    await readSSE(res,j=>{if(j.type==='error')throw new Error(j.error?.message||'stream error');if(j.type==='content_block_delta'&&j.delta?.type==='text_delta')onDelta(j.delta.text)});
+  }else if(p==='google'){
+    const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(seat.model)}:streamGenerateContent?alt=sse`,{method:'POST',signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},
+      body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:user}]}]})});
+    if(!res.ok)await fail(res,seat);
+    await readSSE(res,j=>{if(j.error)throw new Error(j.error.message||'stream error');for(const part of j.candidates?.[0]?.content?.parts||[]){if(part.text&&!part.thought)onDelta(part.text)}});
+  }else if(p==='local'){
+    const eng=await localEngine(seat.model,onStatus);
+    const stop=()=>{try{eng.interruptGenerate()}catch{}};signal?.addEventListener('abort',stop);
+    try{const it=await eng.chat.completions.create({stream:true,messages:[{role:'system',content:system},{role:'user',content:user}]});
+      for await(const c of it){const d=c.choices?.[0]?.delta?.content;if(d)onDelta(d)}}
+    finally{signal?.removeEventListener('abort',stop)}
+  }
+}
+let webllm=null,engine=null,engineModel=null,engineLoading=null;
+async function localEngine(model,onStatus){
+  if(!navigator.gpu)throw new Error('This browser has no WebGPU, so on-device models can\'t run here. Recent Chrome on Android or Safari on iOS 26+ usually works.');
+  if(engine&&engineModel===model)return engine;
+  if(engineLoading)await engineLoading.catch(()=>{});
+  if(engine&&engineModel===model)return engine;
+  engineLoading=(async()=>{
+    onStatus?.('Loading the on-device engine…');
+    webllm??=await import(WEBLLM_URL);
+    const cb=p=>onStatus?.(`Downloading ${model} — ${Math.round((p.progress||0)*100)}% (first time only)`);
+    if(engine){engine.setInitProgressCallback?.(cb);await engine.reload(model)}
+    else engine=await webllm.CreateMLCEngine(model,{initProgressCallback:cb});
+    engineModel=model;
+  })();
+  try{await engineLoading}finally{engineLoading=null}
+  return engine;
+}
+async function listModels(p){
+  const key=S.keys[p];if(p==='local')return LOCAL_MODELS;if(!key)throw new Error('Add the API key first.');
+  let res,ids=[];
+  if(p==='openai'||p==='xai'){res=await fetch(p==='openai'?'https://api.openai.com/v1/models':'https://api.x.ai/v1/models',{headers:{Authorization:`Bearer ${key}`}});if(!res.ok)throw new Error(`HTTP ${res.status}`);ids=(await res.json()).data.map(m=>m.id)}
+  else if(p==='anthropic'){res=await fetch('https://api.anthropic.com/v1/models?limit=100',{headers:{'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}});if(!res.ok)throw new Error(`HTTP ${res.status}`);ids=(await res.json()).data.map(m=>m.id)}
+  else if(p==='google'){res=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':key}});if(!res.ok)throw new Error(`HTTP ${res.status}`);ids=(await res.json()).models.filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace(/^models\//,''))}
+  if(p==='openai')ids=ids.filter(id=>/^(gpt|o\d|chatgpt)/.test(id)&&!/(audio|realtime|image|tts|transcribe|search|embedding)/.test(id));
+  return ids.sort().reverse();
+}
+
+/* ───────── run state ───────── */
+let busy=false,ctrl=null;
+function setBusy(b){busy=b;const s=$('#send');s.classList.toggle('stop',b);s.setAttribute('aria-label',b?'Stop':'Send');
+  s.innerHTML=b?'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+  $('#talk').disabled=b;}
+
+/* speak: stream one member's message into msg */
+async function speak(room,seat,msg,build){
+  msg.text='';msg.err=null;msg.pending=true;msg.status='';msg.model=seat.model;draw(msg.id,true);
+  const {system,user}=build();
+  try{
+    await callModel(seat,system,user,d=>{msg.text+=d;msg.status='';draw(msg.id)},ctrl?.signal,st=>{msg.status=st;draw(msg.id)});
+    if(msg.kind!=='verdict')msg.text=cleanReply(msg.text,seat);
+    if(!msg.text.trim()&&msg.kind!=='verdict')msg.err=`${seat.name} returned an empty reply.`;
+  }catch(e){
+    if(e.name==='AbortError'||ctrl?.signal.aborted){msg.stopped=true;if(!msg.text)msg.err='Stopped.'}
+    else msg.err=(e instanceof TypeError&&/fetch/i.test(e.message))?`Couldn't reach ${PROV[seat.provider].label}. Check your connection.`:e.message;
+  }
+  msg.pending=false;msg.status='';room.updated=Date.now();
+  if(msg.kind==='verdict')finishVerdict(msg);
+  draw(msg.id,true);saveRooms();
+}
+function mk(room,o){const m=Object.assign({id:uid(),ts:Date.now()},o);room.messages.push(m);return m}
+
+/* chat mode */
+function mentioned(text){const out=[];const re=/@([\p{L}\p{N}_-]+)/gu;let m;while((m=re.exec(text))){const s=active().find(x=>x.name.toLowerCase()===m[1].toLowerCase()||x.code.toLowerCase()===m[1].toLowerCase());if(s&&!out.includes(s))out.push(s)}return out}
+function rotated(room,list){if(!list.length)return list;const k=(room.rot=(room.rot||0)+1)%list.length;return list.slice(k).concat(list.slice(0,k))}
+function usable(list){const ok=list.filter(ready),skip=list.filter(s=>!ready(s));if(skip.length)toast(`Skipped ${skip.map(s=>s.name).join(', ')} — ${skip.some(s=>s.provider==='local')?'no WebGPU or ':''}no API key yet.`);return ok}
+async function runChat(room,targets,floor){
+  const seats=usable(targets);if(!seats.length){needKeys();return}
+  for(const seat of seats){
+    if(ctrl.signal.aborted)break;
+    const msg=mk(room,{who:seat.id,name:seat.name,kind:'chat'});
+    await speak(room,seat,msg,()=>{
+      const idx=room.messages.indexOf(msg);
+      const ask=floor
+        ?`${S.userName} has opened the floor for the members to talk among themselves. It's your turn, ${seat.name}: respond to the most recent points from the other members — challenge, build or concede, naming who you're answering. Usually 40–140 words. If you genuinely have nothing to add, say so in one line.`
+        :`It's your turn, ${seat.name}. Reply to the room. React to what has already been said — agree, push back or build on it, naming who you're answering — and don't repeat points already made. Usually 40–160 words unless ${S.userName} asks for depth.`;
+      return {system:persona(seat),user:`Room transcript so far:\n\n${transcript(room.messages.slice(0,idx),limitFor(seat))}\n\n---\n${ask}`};
+    });
+  }
+}
+
+/* council mode */
+async function runCouncil(room,q){
+  const seats=usable(active());if(!seats.length){needKeys();return}
+  const n=room.sessions=(room.sessions||0)+1, sess=`${room.id}:${n}`;
+  const codes={},used=new Set();for(const s of seats){let c=(s.code||'SEA').toUpperCase().slice(0,4),k=2;while(used.has(c))c=(s.code||'SEA').slice(0,3).toUpperCase()+(k++);used.add(c);codes[s.id]=c}
+  const tg=(s,r)=>`${codes[s.id]}·${n>1?n+'-':''}${ROMAN[r]}`;
+  const qIdx=room.messages.length; // question already pushed before this index
+  const prior=transcript(room.messages.slice(0,qIdx-1),40000);
+  mk(room,{kind:'divider',who:'sys',text:`Session ${n} · Round I — sealed opening statements`,sess});
+  const r1=seats.map(s=>mk(room,{who:s.id,name:s.name,kind:'statement',round:1,tag:tg(s,1),sess}));
+  drawAll();
+  await Promise.all(seats.map((s,i)=>speak(room,s,r1[i],()=>({system:persona(s),
+    user:`${prior!=='(nothing has been said yet)'?`Earlier conversation in this room, for context:\n\n${prior}\n\n---\n`:''}The council is now in formal session.\nROUND I — sealed opening statements. You have NOT seen the other members' statements and they have not seen yours.\n\nThe question before the council, from ${S.userName}:\n${q}\n\nGive your own position in 120–220 words. Commit to a position, say how confident you are, and flag what you cannot ground. Your docket tag is [${r1[i].tag}].`}))));
+  const live=r1.filter(m=>!m.err);
+  if(ctrl.signal.aborted||!live.length)return;
+  const r1Text=live.map(m=>`[${m.tag}] ${m.name} (${seatById(m.who)?.role||''}):\n${stripThink(m.text)}`).join('\n\n');
+  mk(room,{kind:'divider',who:'sys',text:'Round II — cross-examination',sess});
+  const s2=seats.filter(s=>live.some(m=>m.who===s.id));
+  const r2=s2.map(s=>mk(room,{who:s.id,name:s.name,kind:'cross',round:2,tag:tg(s,2),sess}));
+  drawAll();
+  await Promise.all(s2.map((s,i)=>speak(room,s,r2[i],()=>({system:persona(s),
+    user:`The question before the council, from ${S.userName}:\n${q}\n\nROUND I statements (all members can now see them):\n\n${r1Text}\n\n---\nROUND II — cross-examination. Challenge the one or two claims by OTHER members you find weakest, citing their docket tags in square brackets like [${live.find(m=>m.who!==s.id)?.tag||'GPT·I'}]. Concede anything they got right. End with your revised position and confidence. 100–200 words. Your docket tag is [${r2[i].tag}].`}))));
+  if(ctrl.signal.aborted)return;
+  const all=[...live,...r2.filter(m=>!m.err)];
+  const chair=(seatById(S.chair)&&ready(seatById(S.chair))&&seatById(S.chair))||seats[0];
+  mk(room,{kind:'divider',who:'sys',text:`The Chair (${chair.name}) rules`,sess});
+  const v=mk(room,{who:chair.id,name:chair.name,kind:'verdict',sess,tags:all.map(m=>m.tag)});
+  drawAll();
+  const docket=all.map(m=>`[${m.tag}] ${m.name} (${seatById(m.who)?.role||''}), round ${ROMAN[m.round]}:\n${stripThink(m.text)}`).join('\n\n');
+  await speak(room,chair,v,()=>({system:`You are the Chair of a private council of AI models convened by ${S.userName}. You are ${chair.name}, but as Chair you rule neutrally on the record, giving no extra weight to your own statements. Return ONLY a JSON object, no prose before or after, no code fences.`,
+    user:`The question before the council:\n${q}\n\nThe full docket:\n\n${docket}\n\n---\nWrite the ruling as JSON with exactly these keys:\n{"ruling":"2–5 sentences that directly answer the question, citing docket tags inline like [${all[0].tag}]",\n"confidence":0-100,\n"consensus":["point all or most members accept, with tags"],\n"disputes":[{"issue":"…","positions":[{"member":"name","stance":"… with tag"}],"chair":"how you resolve it, or why it stays open"}],\n"dissent":"the strongest surviving minority view with its tag, or empty string",\n"next_test":"the cheapest piece of evidence or test that would change this ruling"}\nEvery claim must cite at least one docket tag, and only these tags exist: ${all.map(m=>'['+m.tag+']').join(' ')}.`}));
+}
+function finishVerdict(m){
+  if(m.err)return;const t=stripThink(m.text);const a=t.indexOf('{'),b=t.lastIndexOf('}');
+  if(a>=0&&b>a){try{const v=JSON.parse(t.slice(a,b+1));if(v&&typeof v==='object'&&v.ruling){m.verdict=v;return}}catch{}}
+  m.verdict=null; // fall back to showing the text
+}
+
+/* send */
+async function send(){
+  if(busy){ctrl?.abort();return}
+  const text=$('#inp').value.trim();if(!text)return;
+  const room=ensureRoom();
+  $('#inp').value='';grow();
+  mk(room,{who:'user',name:S.userName,text,kind:S.mode==='council'?'question':'chat'});
+  room.updated=Date.now();saveRooms();drawAll();toBottom(true);
+  ctrl=new AbortController();setBusy(true);
+  try{
+    if(S.mode==='council')await runCouncil(room,text);
+    else{const m=mentioned(text);await runChat(room,m.length?m:rotated(room,active()))}
+  }finally{setBusy(false);ctrl=null;drawAll();saveRooms(true);autoSave(room)}
+}
+async function letThemTalk(){
+  if(busy)return;const room=ensureRoom();
+  if(!room.messages.some(m=>m.who!=='user'&&m.text)){toast('Say something first — then let them talk.');return}
+  ctrl=new AbortController();setBusy(true);
+  try{await runChat(room,rotated(room,active()),true)}finally{setBusy(false);ctrl=null;drawAll();saveRooms(true);autoSave(room)}
+}
+async function retry(id){
+  if(busy)return;const room=cur();const m=room?.messages.find(x=>x.id===id);if(!m)return;const seat=seatById(m.who);
+  if(!seat){toast('That seat no longer exists.');return}
+  if(m.kind!=='chat'){toast('Council rounds can\'t be retried one by one — ask the question again.');return}
+  ctrl=new AbortController();setBusy(true);
+  try{await speak(room,seat,m,()=>{const idx=room.messages.indexOf(m);return{system:persona(seat),user:`Room transcript so far:\n\n${transcript(room.messages.slice(0,idx),limitFor(seat))}\n\n---\nIt's your turn, ${seat.name}. Reply to the room, reacting to what has been said. Usually 40–160 words.`}})}
+  finally{setBusy(false);ctrl=null;saveRooms(true);autoSave(room)}
+}
+function needKeys(){toast('No council member is ready — add an API key in Settings.');openSettings()}
+
+/* ───────── GitHub (Omnibrain) ───────── */
+function b64(s){const bytes=new TextEncoder().encode(s);let bin='';for(let i=0;i<bytes.length;i+=0x8000)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));return btoa(bin)}
+function slug(s){return(s||'room').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g,'').trim().replace(/\s+/g,'-').slice(0,40)||'room'}
+function roomMarkdown(r){
+  const seatsUsed=[...new Set(r.messages.filter(m=>seatById(m.who)).map(m=>m.who))].map(seatById);
+  let s=`# ${roomTitle(r)}\n\n- Date: ${new Date(r.created).toISOString().slice(0,10)}\n- Convened by: ${S.userName}\n- Members: ${seatsUsed.map(x=>`${x.name} (${x.provider}/${x.model}) — ${x.role}`).join('; ')||'—'}\n- App: The Council ${VERSION}\n\n---\n\n`;
+  for(const m of r.messages){
+    if(m.kind==='divider'){s+=`## ${m.text}\n\n`;continue}
+    if(m.who==='user'){s+=`**${S.userName}:** ${m.text}\n\n`;continue}
+    if(m.kind==='verdict'){const v=m.verdict;
+      if(!v){s+=`### Chair (${m.name})\n\n${m.err?'_(failed: '+m.err+')_':stripThink(m.text)}\n\n`;continue}
+      s+=`### Chair's ruling — ${m.name} presiding (confidence ${v.confidence??'?'}%)\n\n${v.ruling}\n\n`;
+      if(v.consensus?.length)s+=`**Consensus**\n${v.consensus.map(x=>'- '+x).join('\n')}\n\n`;
+      if(v.disputes?.length)s+=`**Disputes**\n${v.disputes.map(d=>`- ${d.issue}\n${(d.positions||[]).map(p=>`  - ${p.member}: ${p.stance}`).join('\n')}${d.chair?`\n  - Chair: ${d.chair}`:''}`).join('\n')}\n\n`;
+      if(v.dissent)s+=`**Dissent:** ${v.dissent}\n\n`;
+      if(v.next_test)s+=`**What would change this:** ${v.next_test}\n\n`;
+      s+='```json\n'+JSON.stringify(v,null,2)+'\n```\n\n';continue}
+    const seat=seatById(m.who);
+    s+=`**${m.name}**${m.tag?` \`${m.tag}\``:''} · _${seat?.role||''}_ · ${m.model||seat?.model||''}\n\n${m.err?'_(failed: '+m.err+')_':stripThink(m.text)}\n\n`;
+  }
+  return s;
+}
+const ghHeaders=()=>({Authorization:`Bearer ${S.gh.token.trim()}`,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
+function ghURL(path){const [o,n]=S.gh.repo.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$/,'').split('/');return `https://api.github.com/repos/${encodeURIComponent(o)}/${encodeURIComponent(n)}/contents/${path.split('/').map(encodeURIComponent).join('/')}`}
+let ghState={};
+async function ghSave(room,manual){
+  const g=S.gh;if(!g.token||!g.repo||!g.repo.includes('/')){if(manual)toast('Add your GitHub token and repo (owner/name) in Settings first.');return}
+  if(!room.messages.length)return;
+  const dir=(g.dir||'').replace(/^\/+|\/+$/g,'');
+  if(!room.ghPath)room.ghPath=`${dir?dir+'/':''}${today()}-${slug(roomTitle(room))}-${room.id.slice(0,6)}.md`;
+  const url=ghURL(room.ghPath),branch=g.branch||'main';
+  ghState[room.id]='saving';drawHint();
+  try{
+    const body={message:`council: ${roomTitle(room)}`,content:b64(roomMarkdown(room)),branch};
+    if(room.ghSha)body.sha=room.ghSha;
+    let res=await fetch(url,{method:'PUT',headers:ghHeaders(),body:JSON.stringify(body)});
+    if(res.status===409||res.status===422){
+      const g2=await fetch(url+'?ref='+encodeURIComponent(branch),{headers:ghHeaders()});
+      if(g2.ok)body.sha=(await g2.json()).sha;else delete body.sha;
+      res=await fetch(url,{method:'PUT',headers:ghHeaders(),body:JSON.stringify(body)});
+    }
+    if(!res.ok){let m='';try{m=(await res.json()).message}catch{}throw new Error(`GitHub ${res.status}${m?': '+m:''}`)}
+    const j=await res.json();room.ghSha=j.content?.sha;room.ghSaved=Date.now();ghState[room.id]='ok';saveRooms(true);
+    if(manual)toast('Saved to GitHub ✓');
+  }catch(e){ghState[room.id]='err:'+(e.message||e);if(manual)toast(e.message||String(e),5000)}
+  drawHint();
+}
+function autoSave(room){if(S.gh.auto&&S.gh.token&&S.gh.repo)ghSave(room,false)}
+async function ghTest(){
+  if(!S.gh.token||!S.gh.repo)return toast('Fill in token and repo first.');
+  try{const [o,n]=S.gh.repo.trim().split('/');const r=await fetch(`https://api.github.com/repos/${encodeURIComponent(o)}/${encodeURIComponent(n)}`,{headers:ghHeaders()});
+    if(!r.ok)throw new Error(`GitHub ${r.status} — check the token and that it can access ${S.gh.repo}`);const j=await r.json();
+    toast(j.permissions?.push===false?`Connected to ${j.full_name}, but the token can't write to it.`:`Connected to ${j.full_name} ✓`,4500)}catch(e){toast(e.message,5000)}
+}
+
+/* ───────── drawing ───────── */
+const list=$('#list'),main=$('#main');
+function nearBottom(){return main.scrollHeight-main.scrollTop-main.clientHeight<140}
+function toBottom(force){if(force||nearBottom())main.scrollTop=main.scrollHeight}
+function initials(seat){const n=seat?.name||'?';const clash=S.seats.some(o=>o!==seat&&o.name&&o.name[0].toLowerCase()===n[0].toLowerCase());return clash?n[0].toUpperCase()+(n[1]||'').toLowerCase():n[0].toUpperCase()}
+function avatar(seat,extra=''){return `<div class="av ${extra}" style="--c:${esc(seat?.color||'#777')}" aria-hidden="true">${esc(initials(seat))}</div>`}
+function msgHTML(m){
+  if(m.kind==='divider')return `<div class="divider" data-id="${m.id}">${esc(m.text)}</div>`;
+  if(m.who==='user')return `<div class="msg u" data-id="${m.id}"><div class="bub"><div class="meta"><b>${esc(S.userName)}</b>${m.kind==='question'?'<span class="role">put to the council</span>':''}</div><div class="body">${md(m.text)}</div></div></div>`;
+  const seat=seatById(m.who)||{name:m.name,color:'#888',role:''};
+  if(m.kind==='verdict')return verdictHTML(m,seat);
+  const shown=stripThink(m.text);
+  let body=m.status?`<p class="thinking">${esc(m.status)}</p>`:(shown?md(shown):(m.pending?`<p class="thinking">${m.kind==='statement'?'drafting a sealed statement…':'thinking…'}</p>`:''));
+  if(m.pending&&shown)body=body.replace(/<\/(p|li)>((?:<\/[uo]l>)?)$/,'<span class="pend"></span></$1>$2');
+  const err=m.err?`<div class="err"><span>${esc(m.err)}</span>${m.kind==='chat'&&!m.stopped?`<button data-retry="${m.id}">Retry</button>`:''}</div>`:'';
+  return `<div class="msg" data-id="${m.id}" data-sess="${esc(m.sess||'')}" style="--c:${esc(seat.color)}">${avatar(seat)}<div class="bub"><div class="meta"><b>${esc(m.name)}</b><span class="role">${esc(seat.role||'')}</span>${m.tag?`<span class="tag">${esc(m.tag)}</span>`:''}</div><div class="body">${body}</div>${err}</div></div>`;
+}
+function verdictHTML(m,seat){
+  const head=`<div class="vh"><h3 class="serif">The Chair's ruling</h3><span class="by">${esc(m.name)} presiding</span></div>`;
+  if(m.pending)return `<div class="verdict" data-id="${m.id}">${head}<p class="ruling thinking" style="color:var(--pinks)">${esc(m.status||'Weighing the record… ')}${m.text?`(${m.text.length} characters)`:''}</p></div>`;
+  if(m.err)return `<div class="msg" data-id="${m.id}" style="--c:${esc(seat.color)}">${avatar(seat)}<div class="bub"><div class="meta"><b>Chair · ${esc(m.name)}</b></div><div class="err"><span>${esc(m.err)}</span></div></div></div>`;
+  const v=m.verdict;
+  if(!v)return `<div class="verdict" data-id="${m.id}" data-sess="${esc(m.sess||'')}">${head}<div class="body">${md(stripThink(m.text))}</div></div>`;
+  const c=Math.max(0,Math.min(100,Number(v.confidence)||0));
+  const L=a=>Array.isArray(a)?a:(a?[a]:[]);
+  return `<div class="verdict" data-id="${m.id}" data-sess="${esc(m.sess||'')}">${head}
+  <div class="conf"><span>Confidence</span><span class="bar"><i style="width:${c}%"></i></span><b>${c}%</b></div>
+  <div class="ruling serif body">${md(v.ruling)}</div>
+  ${L(v.consensus).length?`<h5>Consensus</h5><ul class="body">${L(v.consensus).map(x=>`<li>${inline(esc(x))}</li>`).join('')}</ul>`:''}
+  ${L(v.disputes).length?`<h5>Still disputed</h5><ul class="body">${L(v.disputes).map(d=>`<li><b>${inline(esc(d.issue||''))}</b>${L(d.positions).map(p=>`<div class="stance"><b>${esc(p.member||'')}:</b> ${inline(esc(p.stance||''))}</div>`).join('')}${d.chair?`<div class="stance"><i>Chair: ${inline(esc(d.chair))}</i></div>`:''}</li>`).join('')}</ul>`:''}
+  ${v.dissent?`<div class="dis body"><h5>Dissent entered into the record</h5>${inline(esc(v.dissent))}</div>`:''}
+  ${v.next_test?`<h5>What would change this ruling</h5><div class="body">${inline(esc(v.next_test))}</div>`:''}
+  </div>`;
+}
+function heroHTML(){
+  const seats=active();const all=S.seats;
+  const pts=all.map((s,i)=>{const a=-Math.PI/2+(i+1)*2*Math.PI/(all.length+1);return{s,x:130+92*Math.cos(a),y:112+70*Math.sin(a)}});
+  const svg=`<svg viewBox="0 0 260 220" role="img" aria-label="The round table with your seat and the members' seats">
+   <ellipse cx="130" cy="124" rx="104" ry="80" fill="#0f1914"/><ellipse cx="130" cy="112" rx="104" ry="80" fill="#24382e" stroke="#33503f"/>
+   <ellipse cx="130" cy="112" rx="62" ry="46" fill="#1c2d25" stroke="#c9a227" stroke-opacity=".5"/>
+   <text x="130" y="117" text-anchor="middle" fill="#c9a227" font-size="13" font-family="Georgia,serif">the council</text>
+   <circle cx="130" cy="186" r="15" fill="#c9a227"/><text x="130" y="191" text-anchor="middle" font-size="13" font-weight="700" fill="#1b1708">${esc(S.userName[0]||'Y')}</text>
+   ${pts.map(p=>`<g opacity="${p.s.on?1:.28}"><circle cx="${p.x.toFixed(1)}" cy="${(p.y+4).toFixed(1)}" r="15" fill="#0f1914"/><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="15" fill="${esc(p.s.color)}"/><text x="${p.x.toFixed(1)}" y="${(p.y+5).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="700" fill="#101510">${esc(initials(p.s))}</text></g>`).join('')}
+  </svg>`;
+  const sug=['What is the strongest case against the plan I\'m most excited about?','I have three ideas and three months. Which one deserves them, and why?','Is this claim actually true, and how confident should I be?'];
+  return `<div class="hero">${svg}<h2 class="serif">The council is seated</h2>
+  <p>Talk to the room in <b>Chat</b> — everyone answers in turn and reacts to each other. Use <b>@Name</b> to ask one member. Switch to <b>Council</b> for a formal session: sealed statements, cross-examination, then a ruling with receipts.</p>
+  <div class="ready">${seats.map(s=>`<span class="pill ${ready(s)?'ok':'no'}" style="color:${ready(s)?esc(s.color):''}">${esc(s.name)} ${ready(s)?'✓ ready':s.provider==='local'?'· no WebGPU':'· needs key'}</span>`).join('')}</div>
+  ${seats.some(s=>!ready(s))?`<p><button class="btn pri" data-act="settings">Add API keys</button></p>`:''}
+  <div class="sugg">${sug.map(t=>`<button data-sugg="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
+}
+function drawAll(){
+  const r=ensureRoom();const stick=nearBottom();
+  list.innerHTML=r.messages.length?r.messages.map(msgHTML).join(''):heroHTML();
+  $('#title b').textContent=roomTitle(r);
+  $('#title small').textContent=`${active().length} members · ${S.mode==='council'?'council session':'open chat'}`;
+  $('#seatsBtn').innerHTML=S.seats.map(s=>avatar(s,s.on&&ready(s)?'':'off')).join('');
+  $('#mchips').innerHTML=S.mode==='chat'?active().map(s=>`<button class="mchip" style="--c:${esc(s.color)}" data-mention="${esc(s.name)}">@${esc(s.name)}</button>`).join(''):'';
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===S.mode)));
+  $('#talk').style.display=S.mode==='chat'?'':'none';
+  $('#inp').placeholder=S.mode==='council'?'Put a question to the council…':'Talk to the room…';
+  drawHint();if(!r.messages.length)main.scrollTop=0;else if(stick)toBottom(true);
+}
+const pendingDraw=new Set();let rafOn=false;
+function draw(id,now){pendingDraw.add(id);if(now)return flush();if(!rafOn){rafOn=true;requestAnimationFrame(flush)}}
+function flush(){rafOn=false;const r=cur();if(!r)return;const stick=nearBottom();
+  for(const id of pendingDraw){const m=r.messages.find(x=>x.id===id);const el=list.querySelector(`[data-id="${id}"]`);
+    if(!m||!el){continue}const t=document.createElement('div');t.innerHTML=msgHTML(m);el.replaceWith(t.firstElementChild)}
+  pendingDraw.clear();if(stick)toBottom(true)}
+function drawHint(){const r=cur();const st=r&&ghState[r.id];let h='';
+  if(S.gh.token&&S.gh.repo&&S.gh.auto){if(st==='saving')h='Saving to GitHub…';else if(st==='ok'||(!st&&r?.ghSaved))h=`Saved to ${S.gh.repo} ✓`;else if(st?.startsWith('err:'))h='GitHub save failed — '+st.slice(4)}
+  $('#hint').textContent=h;}
+
+/* ───────── sheets ───────── */
+const ov=$('#ov'),sheet=$('#sheet');
+function openSheet(html,side){sheet.className='sheet'+(side?' side':'');sheet.innerHTML=(side?'':'<div class="grab"></div>')+html;ov.classList.add('on');sheet.scrollTop=0}
+function closeSheet(){ov.classList.remove('on');sheet.innerHTML='';drawAll()}
+ov.addEventListener('click',e=>{if(e.target===ov)closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ov.classList.contains('on'))closeSheet()});
+
+function openRooms(){
+  const html=`<h3 class="serif">Rooms</h3><div class="acts" style="margin:0 0 12px"><button class="btn pri" data-act="newroom">New room</button></div>
+  ${rooms.map(r=>`<div class="room ${r.id===curId?'cur':''}"><button class="open" data-room="${r.id}">${esc(roomTitle(r))}<small>${new Date(r.updated||r.created).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})} · ${r.messages.length} messages${r.ghSaved?' · on GitHub':''}</small></button><button class="ib" data-delroom="${r.id}" aria-label="Delete room"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>`).join('')}`;
+  openSheet(html,true);
+}
+function fld(label,inner,note=''){return `<div class="fld"><label>${label}</label>${inner}${note?`<span class="note">${note}</span>`:''}</div>`}
+function openSettings(){
+  const k=p=>fld(`${PROV[p].label} API key`,`<div class="two"><input type="password" autocomplete="off" spellcheck="false" data-key="${p}" value="${esc(S.keys[p])}" placeholder="paste key"><button class="btn" data-show="${p}">Show</button></div>`,PROV[p].keyHelp);
+  openSheet(`<h3 class="serif">Settings</h3>
+  ${fld('Your name in the room',`<input data-set="userName" value="${esc(S.userName)}">`)}
+  <h4>API keys</h4><p class="lab" style="margin-top:0">Stored only on this phone. Each key is sent only to its own company.</p>
+  ${k('openai')}${k('anthropic')}${k('google')}${k('xai')}
+  <h4>Chair</h4>${fld('Who presides over council rulings',`<select data-set="chair">${S.seats.map(s=>`<option value="${s.id}" ${s.id===S.chair?'selected':''}>${esc(s.name)}</option>`).join('')}</select>`)}
+  <h4>Save to GitHub (Omnibrain)</h4>
+  ${fld('Repository',`<input data-gh="repo" value="${esc(S.gh.repo)}" placeholder="owner/omnibrain" autocapitalize="off" spellcheck="false">`)}
+  ${fld('Personal access token',`<input type="password" data-gh="token" value="${esc(S.gh.token)}" placeholder="github_pat_…" autocomplete="off">`,'Fine-grained token → only this repository → Contents: Read and write.')}
+  <div class="two">${fld('Branch',`<input data-gh="branch" value="${esc(S.gh.branch)}" autocapitalize="off">`)}${fld('Folder',`<input data-gh="dir" value="${esc(S.gh.dir)}" autocapitalize="off">`)}</div>
+  <label class="chk"><input type="checkbox" data-gh="auto" ${S.gh.auto?'checked':''}> Save every room automatically after each turn</label>
+  <div class="acts"><button class="btn" data-act="ghtest">Test connection</button><button class="btn" data-act="ghsave">Save this room now</button></div>
+  <h4>This room</h4><div class="acts"><button class="btn" data-act="copymd">Copy transcript</button><button class="btn" data-act="rename">Rename</button></div>
+  <h4>Data</h4><div class="acts"><button class="btn" data-act="export">Export backup</button><label class="btn">Import backup<input type="file" accept=".json,application/json" data-act="import" hidden></label><button class="btn warn" data-act="wipe">Erase everything</button></div>
+  <p class="lab" style="margin-top:18px">The Council ${VERSION} · runs entirely on this phone.</p>`);
+}
+function openSeats(){
+  openSheet(`<h3 class="serif">Seats</h3><p class="lab" style="margin-top:0">Who sits at the table, which model powers each seat, and the charter it argues from.</p>
+  ${S.seats.map((s,i)=>`<details class="card" style="--c:${esc(s.color)}"><summary>${avatar(s,s.on?'':'off')}<span class="t"><b>${esc(s.name)}</b> <span style="color:var(--dim)">· ${esc(s.role)}</span><small>${esc(PROV[s.provider]?.label||s.provider)} · ${esc(s.model)}${ready(s)?'':s.provider==='local'?' · no WebGPU':' · needs key'}</small></span><input type="checkbox" data-seat="${i}" data-f="on" ${s.on?'checked':''} aria-label="Seat ${esc(s.name)} at the table" style="width:24px;height:24px;accent-color:var(--brass)"></summary>
+   <div class="two">${fld('Name',`<input data-seat="${i}" data-f="name" value="${esc(s.name)}">`)}${fld('Colour',`<input type="color" data-seat="${i}" data-f="color" value="${esc(s.color)}" style="width:56px;padding:4px">`)}</div>
+   ${fld('Powered by',`<select data-seat="${i}" data-f="provider">${Object.entries(PROV).map(([k,v])=>`<option value="${k}" ${k===s.provider?'selected':''}>${esc(v.label)}</option>`).join('')}</select>`)}
+   ${fld('Model',`<div class="two"><input data-seat="${i}" data-f="model" value="${esc(s.model)}" list="ml${i}" autocapitalize="off" spellcheck="false"><button class="btn" data-models="${i}">List</button></div><datalist id="ml${i}">${s.provider==='local'?LOCAL_MODELS.map(x=>`<option value="${x}">`).join(''):''}</datalist>`,s.provider==='local'?'Downloads about 0.5–2 GB to the phone the first time.':'')}
+   ${fld('Seat',`<input data-seat="${i}" data-f="role" value="${esc(s.role)}">`)}
+   ${fld('Charter',`<textarea data-seat="${i}" data-f="charter">${esc(s.charter)}</textarea>`)}
+   <div class="acts">${S.seats.length>1?`<button class="btn warn" data-delseat="${i}">Remove seat</button>`:''}</div>
+  </details>`).join('')}
+  <div class="acts"><button class="btn" data-act="addseat">Add a seat</button><button class="btn" data-act="resetseats">Reset to defaults</button></div>`);
+}
+
+/* sheet input handling */
+sheet.addEventListener('input',e=>{const t=e.target;
+  if(t.dataset.key){S.keys[t.dataset.key]=t.value.trim();saveS()}
+  else if(t.dataset.set){S[t.dataset.set]=t.value;if(t.dataset.set==='userName'&&!S.userName.trim())S.userName='You';saveS()}
+  else if(t.dataset.gh){S.gh[t.dataset.gh]=t.type==='checkbox'?t.checked:t.value.trim();saveS()}
+  else if(t.dataset.seat){const s=S.seats[+t.dataset.seat],f=t.dataset.f;
+    if(f==='on')s.on=t.checked;else if(f==='provider'){s.provider=t.value;s.model=PROV[t.value].def;saveS();openSeatsKeep(+t.dataset.seat);return}
+    else s[f]=f==='name'?t.value.replace(/\s+/g,''):t.value;
+    if(f==='name')s.code=(s.name.replace(/[^A-Za-z]/g,'').slice(0,3)||'SEA').toUpperCase();
+    saveS()}
+});
+sheet.addEventListener('change',e=>{const t=e.target;if(t.dataset.act==='import'&&t.files?.[0])importBackup(t.files[0]);if(t.dataset.set==='chair'){S.chair=t.value;saveS()}});
+function openSeatsKeep(i){openSeats();const d=sheet.querySelectorAll('details')[i];if(d){d.open=true;d.scrollIntoView({block:'nearest'})}}
+sheet.addEventListener('click',async e=>{const b=e.target.closest('button,[data-room]');if(!b)return;
+  if(b.dataset.room){curId=b.dataset.room;saveRooms(true);closeSheet();toBottom(true);return}
+  if(b.dataset.delroom){const r=rooms.find(x=>x.id===b.dataset.delroom);if(r&&confirm(`Delete "${roomTitle(r)}" from this phone? (Any copy on GitHub stays.)`)){rooms=rooms.filter(x=>x!==r);if(curId===r.id)curId=rooms[0]?.id||null;saveRooms(true);openRooms()}return}
+  if(b.dataset.show){const inp=sheet.querySelector(`[data-key="${b.dataset.show}"]`);inp.type=inp.type==='password'?'text':'password';b.textContent=inp.type==='password'?'Show':'Hide';return}
+  if(b.dataset.models){const i=+b.dataset.models,s=S.seats[i];b.textContent='…';try{const ids=await listModels(s.provider);sheet.querySelector('#ml'+i).innerHTML=ids.map(x=>`<option value="${esc(x)}">`).join('');toast(`${ids.length} models found — tap the Model field to pick one.`);sheet.querySelector(`[data-seat="${i}"][data-f="model"]`).focus()}catch(err){toast('Could not list models: '+err.message,4500)}b.textContent='List';return}
+  if(b.dataset.delseat){const i=+b.dataset.delseat;if(confirm(`Remove ${S.seats[i].name} from the table?`)){S.seats.splice(i,1);if(!seatById(S.chair))S.chair=S.seats[0].id;saveS();openSeats()}return}
+  const a=b.dataset.act;
+  if(a==='newroom'){newRoom();closeSheet()}
+  else if(a==='ghtest')ghTest();
+  else if(a==='ghsave')ghSave(ensureRoom(),true);
+  else if(a==='copymd'){try{await navigator.clipboard.writeText(roomMarkdown(ensureRoom()));toast('Transcript copied as Markdown')}catch{toast('Copy was blocked by the browser.')}}
+  else if(a==='rename'){closeSheet();rename()}
+  else if(a==='export')exportBackup();
+  else if(a==='wipe'){if(confirm('Erase all rooms, keys and settings from this phone? Copies on GitHub stay.')){localStorage.removeItem('council.settings');localStorage.removeItem('council.rooms');localStorage.removeItem('council.cur');location.reload()}}
+  else if(a==='addseat'){const id=uid().slice(0,5);S.seats.push({id,name:'Member'+(S.seats.length+1),code:'MEM',provider:'anthropic',model:PROV.anthropic.def,color:'#c9c27a',on:true,role:'The Historian',charter:'You bring the long view: precedent, how similar questions played out before, and which patterns tend to repeat.'});saveS();openSeatsKeep(S.seats.length-1)}
+  else if(a==='resetseats'){if(confirm('Reset all seats, models and charters to the defaults?')){S.seats=DEFAULT_SEATS();S.chair='cla';saveS();openSeats()}}
+});
+function exportBackup(){const data={app:'the-council',version:VERSION,exported:new Date().toISOString(),settings:{...S,keys:{},gh:{...S.gh,token:''}},rooms};
+  const blob=new Blob([JSON.stringify(data,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`council-backup-${today()}.json`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('Backup saved (keys and token left out).')}
+async function importBackup(f){try{const d=JSON.parse(await f.text());if(d.app!=='the-council')throw new Error('not a Council backup');
+  const have=new Set(rooms.map(r=>r.id));const add=(d.rooms||[]).filter(r=>r&&r.id&&!have.has(r.id));rooms=rooms.concat(add).sort((a,b)=>(b.updated||0)-(a.updated||0));
+  if(d.settings?.seats)S.seats=d.settings.seats;saveS();saveRooms(true);toast(`Imported ${add.length} rooms.`);closeSheet()}catch(e){toast('Import failed: '+e.message)}}
+function rename(){const r=ensureRoom();const t=prompt('Room name',roomTitle(r));if(t!==null){r.title=t.trim();saveRooms(true);drawAll()}}
+
+/* ───────── main events ───────── */
+const inp=$('#inp');
+function grow(){inp.style.height='auto';inp.style.height=Math.min(inp.scrollHeight,window.innerHeight*.4)+'px'}
+inp.addEventListener('input',grow);
+inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();send()}});
+$('#send').addEventListener('click',send);
+$('#talk').addEventListener('click',letThemTalk);
+$('#roomsBtn').addEventListener('click',openRooms);
+$('#setBtn').addEventListener('click',openSettings);
+$('#seatsBtn').addEventListener('click',openSeats);
+$('#title').addEventListener('click',rename);
+$('#bar1').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.mode){S.mode=b.dataset.mode;saveS();drawAll()}
+  if(b.dataset.mention){const v=inp.value;inp.value=(v&&!/\s$/.test(v)?v+' ':v)+'@'+b.dataset.mention+' ';inp.focus();grow()}});
+list.addEventListener('click',e=>{
+  const c=e.target.closest('[data-jump]');
+  if(c){const holder=c.closest('[data-sess]');const sess=holder?.dataset.sess;const r=cur();
+    const m=[...r.messages].reverse().find(x=>x.tag===c.dataset.jump&&(!sess||x.sess===sess))||[...r.messages].reverse().find(x=>x.tag===c.dataset.jump);
+    const el=m&&list.querySelector(`[data-id="${m.id}"]`);if(el){el.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}return}
+  const rb=e.target.closest('[data-retry]');if(rb){retry(rb.dataset.retry);return}
+  const sg=e.target.closest('[data-sugg]');if(sg){inp.value=sg.dataset.sugg;grow();inp.focus();return}
+  const ac=e.target.closest('[data-act="settings"]');if(ac)openSettings();
+});
+window.addEventListener('beforeunload',()=>saveRooms(true));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveRooms(true)});
+
+/* boot */
+setBusy(false);ensureRoom();drawAll();if(cur().messages.length)toBottom(true);
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+window.__council={get S(){return S},get rooms(){return rooms}};
+}
+</script>
+</body>
+</html>
