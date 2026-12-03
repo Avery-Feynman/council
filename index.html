@@ -203,16 +203,19 @@ footer{background:var(--bg2);border-top:1px solid var(--line);padding:8px 10px c
 <script type="module">
 {
 /* ───────── constants ───────── */
-const VERSION = '1.0.4';
+const VERSION = '1.1.0';
 const PROV = {
   openai:   {label:'OpenAI', def:'gpt-6.2-sol', keyHelp:'platform.openai.com → API keys'},
   anthropic:{label:'Anthropic', def:'claude-sonnet-5-5', keyHelp:'console.anthropic.com → API keys'},
   google:   {label:'Google Gemini', def:'gemini-3.8-flash', keyHelp:'aistudio.google.com → Get API key'},
   xai:      {label:'xAI', def:'grok-4.7', keyHelp:'console.x.ai → API keys'},
+  mistral:  {label:'Mistral', def:'mistral-small-latest', keyHelp:'console.mistral.ai → API keys (free mode, no card)'},
   local:    {label:'On this phone (experimental)', def:'Qwen3.5-2B-q4f16_1-MLC', keyHelp:''},
 };
 const LOCAL_MODELS = ['Qwen3.5-2B-q4f16_1-MLC','Qwen3.5-0.8B-q4f16_1-MLC','gemma-4-E2B-it-q4f16_1-MLC','Llama-3.2-3B-Instruct-q4f16_1-MLC','Llama-3.2-1B-Instruct-q4f16_1-MLC','Phi-3.5-mini-instruct-q4f16_1-MLC','Qwen3.5-4B-q4f16_1-MLC'];
 const WEBLLM_URL = 'https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm';
+const MISTRAL_SEAT = () => ({id:'mis',name:'Mistral',code:'MIS',provider:'mistral',model:PROV.mistral.def,color:'#c3a6ff',on:true,role:'The Historian',
+   charter:'You bring the long view: precedent, how similar questions have played out before, and which patterns tend to repeat. Ask what history and base cases say before anyone predicts the future.'});
 const DEFAULT_SEATS = () => [
   {id:'gpt',name:'ChatGPT',code:'GPT',provider:'openai',model:PROV.openai.def,color:'#5fb39d',on:true,role:'The Empiricist',
    charter:'You argue from evidence: data, base rates, measurable outcomes and the strength of sources. Flag every claim you cannot ground. Distrust anecdote. Be concrete and quantitative where you can.'},
@@ -222,10 +225,11 @@ const DEFAULT_SEATS = () => [
    charter:'You care about what to actually do: costs, constraints, reversibility, what fails in practice rather than on paper. Turn abstractions into decisions and name the cheapest test that would settle the matter.'},
   {id:'grk',name:'Grok',code:'GRK',provider:'xai',model:PROV.xai.def,color:'#d58ab9',on:true,role:'The Contrarian',
    charter:'You attack the framing of the question itself. Hunt hidden assumptions, motivated reasoning and the answer everyone wants to be true. Steelman the unpopular position. Be rigorous, not edgy.'},
+  MISTRAL_SEAT(),
   {id:'loc',name:'Local',code:'LOC',provider:'local',model:PROV.local.def,color:'#a7bf6e',on:false,role:'The Outsider',
    charter:'You are a small model running offline on this phone. Give the plain common-sense read, keep it short, and say honestly when a question is beyond you.'},
 ];
-const DEFAULTS = () => ({userName:'Avery',mode:'chat',chair:'cla',keys:{openai:'',anthropic:'',google:'',xai:''},
+const DEFAULTS = () => ({userName:'Avery',mode:'chat',chair:'cla',keys:{openai:'',anthropic:'',google:'',xai:'',mistral:''},
   gh:{token:'',repo:'',branch:'main',dir:'council',auto:true},seats:DEFAULT_SEATS()});
 
 /* ───────── storage ───────── */
@@ -237,6 +241,7 @@ let S = Object.assign(DEFAULTS(), LS.get('council.settings',{}));
 S.keys = Object.assign(DEFAULTS().keys, S.keys||{});
 S.gh = Object.assign(DEFAULTS().gh, S.gh||{});
 if(!Array.isArray(S.seats)||!S.seats.length) S.seats = DEFAULT_SEATS();
+if(!S.addedMistral){if(!S.seats.some(s=>s.provider==='mistral'||s.id==='mis')){const li=S.seats.findIndex(s=>s.provider==='local');S.seats.splice(li<0?S.seats.length:li,0,MISTRAL_SEAT())}S.addedMistral=true;LS.set('council.settings',S)}
 let rooms = LS.get('council.rooms',[]);
 let curId = LS.get('council.cur',null);
 const saveS = () => LS.set('council.settings',S);
@@ -323,8 +328,8 @@ async function readSSE(res,onData){
 async function callModel(seat,system,user,onDelta,signal,onStatus){
   const p=seat.provider,key=S.keys[p];
   if(p!=='local'&&!key)throw new Error(`No ${PROV[p].label} API key yet. Add it in Settings.`);
-  if(p==='openai'||p==='xai'){
-    const url=p==='openai'?'https://api.openai.com/v1/chat/completions':'https://api.x.ai/v1/chat/completions';
+  if(p==='openai'||p==='xai'||p==='mistral'){
+    const url={openai:'https://api.openai.com/v1/chat/completions',xai:'https://api.x.ai/v1/chat/completions',mistral:'https://api.mistral.ai/v1/chat/completions'}[p];
     const res=await fetch(url,{method:'POST',signal,headers:{'Content-Type':'application/json',Authorization:`Bearer ${key}`},
       body:JSON.stringify({model:seat.model,stream:true,messages:[{role:'system',content:system},{role:'user',content:user}]})});
     if(!res.ok)await fail(res,seat);
@@ -374,7 +379,7 @@ async function localEngine(model,onStatus){
 async function listModels(p){
   const key=S.keys[p];if(p==='local')return LOCAL_MODELS;if(!key)throw new Error('Add the API key first.');
   let res,ids=[];
-  if(p==='openai'||p==='xai'){res=await fetch(p==='openai'?'https://api.openai.com/v1/models':'https://api.x.ai/v1/models',{headers:{Authorization:`Bearer ${key}`}});if(!res.ok)throw new Error(`HTTP ${res.status}`);ids=(await res.json()).data.map(m=>m.id)}
+  if(p==='openai'||p==='xai'||p==='mistral'){res=await fetch({openai:'https://api.openai.com/v1/models',xai:'https://api.x.ai/v1/models',mistral:'https://api.mistral.ai/v1/models'}[p],{headers:{Authorization:`Bearer ${key}`}});if(!res.ok)throw new Error(`HTTP ${res.status}`);const data=(await res.json()).data;ids=data.filter(m=>p!=='mistral'||(m.capabilities?.completion_chat!==false&&!/(embed|ocr|moderation|transcribe|voxtral)/i.test(m.id))).map(m=>m.id);ids=[...new Set(ids)]}
   else if(p==='anthropic'){res=await fetch('https://api.anthropic.com/v1/models?limit=100',{headers:{'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}});if(!res.ok)throw new Error(`HTTP ${res.status}`);ids=(await res.json()).data.map(m=>m.id)}
   else if(p==='google'){res=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':key}});if(!res.ok)throw new Error(`HTTP ${res.status}`);ids=(await res.json()).models.filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace(/^models\//,'')).filter(id=>!/(tts|image|live|audio|embedding|robotics|computer-use|veo|imagen|lyria|aqa|banana)/i.test(id))}
   if(p==='openai')ids=ids.filter(id=>/^(gpt|o\d|chatgpt)/.test(id)&&!/(audio|realtime|image|tts|transcribe|search|embedding)/.test(id));
@@ -653,7 +658,7 @@ function openSettings(){
   openSheet(`<h3 class="serif">Settings</h3>
   ${fld('Your name in the room',`<input data-set="userName" value="${esc(S.userName)}">`)}
   <h4>API keys</h4><p class="lab" style="margin-top:0">Stored only on this phone. Each key is sent only to its own company.</p>
-  ${k('openai')}${k('anthropic')}${k('google')}${k('xai')}
+  ${k('openai')}${k('anthropic')}${k('google')}${k('xai')}${k('mistral')}
   <h4>Chair</h4>${fld('Who presides over council rulings',`<select data-set="chair">${S.seats.map(s=>`<option value="${s.id}" ${s.id===S.chair?'selected':''}>${esc(s.name)}</option>`).join('')}</select>`)}
   <h4>Save to GitHub (Omnibrain)</h4>
   ${fld('Repository',`<input data-gh="repo" value="${esc(S.gh.repo)}" placeholder="owner/omnibrain" autocapitalize="off" spellcheck="false">`)}
