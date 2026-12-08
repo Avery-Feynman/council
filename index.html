@@ -246,7 +246,7 @@ footer{background:var(--bg2);border-top:1px solid var(--line);padding:8px 10px c
 <script type="module">
 {
 /* ───────── constants ───────── */
-const VERSION = '1.5.2';
+const VERSION = '1.5.3';
 const PROV = {
   openai:   {label:'OpenAI', def:'gpt-6.2-sol', keyHelp:'platform.openai.com → API keys'},
   anthropic:{label:'Anthropic', def:'claude-sonnet-5-5', keyHelp:'console.anthropic.com → API keys'},
@@ -606,6 +606,7 @@ function socInput({props,required},query,limit){
   if(lk)input[lk]=Math.min(limit,props[lk].maximum||limit);
   return input;
 }
+const monidErr=(j,st)=>{const m=[j?.error?.message,typeof j?.error==='string'?j.error:'',j?.message,j?.detail,j?.reason,j?.code&&typeof j.code==='string'?j.code:''].find(x=>typeof x==='string'&&x);return m?`${m.slice(0,140)} (${st})`:`Monid run failed (${st})`};
 async function socRun(provider,ep,input){
   let {r,j}=await relayCall('/v1/run',{provider,endpoint:ep,input});
   if(r.status===202&&j.runId){
@@ -616,7 +617,7 @@ async function socRun(provider,ep,input){
       if(['COMPLETED','FAILED','BLOCKED','STOPPED','TIMED_OUT'].includes(j.status))break;
     }
     if(j.status!=='COMPLETED')throw new Error(`run ${String(j.status||'did not finish').toLowerCase()}${j.reason?': '+j.reason:''}`);
-  }else if(!r.ok)throw new Error(r.status===429?'free limit reached for now (429)':j.error||j.message||`Monid run failed (${r.status})`);
+  }else if(!r.ok)throw new Error(r.status===429?'free limit reached for now (429)':monidErr(j,r.status));
   const hs=j.providerResponse?.httpStatus;
   if(hs&&hs>=400)throw new Error(hs===429?'free limit reached for now (429)':`provider returned ${hs}`);
   return j.output??j;
@@ -652,7 +653,9 @@ function socNormalize(out,p){
 }
 async function socSearch(p,query,limit){
   const ep=`/free/${p}/search`,provider=await socProvider(p);
-  const out=await socRun(provider,ep,socInput(await socSchema(provider,ep),query,limit+4));
+  const schema=await socSchema(provider,ep);let out;
+  try{out=await socRun(provider,ep,socInput(schema,query,limit+4))}
+  catch(e){if(ctrl?.signal.aborted||e instanceof TypeError||/429|limit/i.test(e.message))throw e;await sleep(1200);out=await socRun(provider,ep,socInput(schema,query,limit))}
   const seen=new Set();
   return socNormalize(out,p).filter(x=>{const k=(x.title||x.text).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'').slice(0,70);if(seen.has(k))return false;seen.add(k);return true}).slice(0,limit);
 }
