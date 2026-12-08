@@ -6,3 +6,7 @@ keep_vars = true
 
 [vars]
 ALLOWED_ORIGINS = "https://avery-feynman.github.io"
+
+# Request logs in the dashboard (Observability tab), handy when something breaks.
+[observability]
+enabled = true

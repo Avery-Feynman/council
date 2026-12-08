@@ -1,6 +1,9 @@
 // The Council — Social pulse relay (Cloudflare Worker)
 // Holds your Monid API key so the phone app never sees it, and lets the app
 // (which runs in a browser) reach Monid's free Reddit / YouTube / TikTok search.
+// The app does the searching itself and uses this relay as a thin, streaming
+// pass-through, so the Worker stays within Cloudflare's free-plan CPU limit.
+// POST /social (all-in-one search) is kept for older app versions.
 //
 // Secrets to set in Cloudflare (Settings → Variables and Secrets):
 //   MONID_KEY    your Monid API key (monid_live_…)
@@ -46,7 +49,7 @@ export default {
     try {
       if (url.pathname === '/health') {
         const r = await monid('/v1/auth/whoami', null, 'GET');
-        return json({ ok: r.ok, monidStatus: r.status, version: 1 });
+        return json({ ok: r.ok, monidStatus: r.status, version: 2 });
       }
       if (url.pathname === '/social' && req.method === 'POST') {
         const body = await req.json().catch(() => ({}));
@@ -61,7 +64,7 @@ export default {
         }));
         return json({ query, results, errors });
       }
-      // Raw passthrough for advanced use: /v1/discover, /v1/inspect, /v1/run, /v1/runs/:id
+      // Passthrough used by the app: /v1/discover, /v1/inspect, /v1/run, /v1/runs/:id
       if (url.pathname.startsWith('/v1/')) {
         let body = null;
         if (req.method === 'POST') {
@@ -69,8 +72,11 @@ export default {
           if (url.pathname === '/v1/run' && env.ALLOW_PAID !== '1' && !String(body.endpoint || '').startsWith('/free/'))
             return json({ error: 'Only free (/free/…) endpoints are allowed through this relay.' }, 403);
         }
+        if (req.method === 'GET' && !/^\/v1\/(runs\/[\w-]+|auth\/whoami)$/.test(url.pathname))
+          return json({ error: 'Only GET /v1/runs/:id is forwarded.' }, 403);
         const r = await monid(url.pathname, body, req.method === 'GET' ? 'GET' : 'POST');
-        return new Response(await r.text(), { status: r.status, headers: { ...cors, 'Content-Type': 'application/json' } });
+        // Stream Monid's answer straight through: no parsing here, so big results stay within the free plan's CPU limit.
+        return new Response(r.body, { status: r.status, headers: { ...cors, 'Content-Type': 'application/json' } });
       }
       return json({ error: 'Not found. Use POST /social or GET /health.' }, 404);
     } catch (e) {

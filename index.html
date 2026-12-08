@@ -246,7 +246,7 @@ footer{background:var(--bg2);border-top:1px solid var(--line);padding:8px 10px c
 <script type="module">
 {
 /* ───────── constants ───────── */
-const VERSION = '1.5.0';
+const VERSION = '1.5.1';
 const PROV = {
   openai:   {label:'OpenAI', def:'gpt-6.2-sol', keyHelp:'platform.openai.com → API keys'},
   anthropic:{label:'Anthropic', def:'claude-sonnet-5-5', keyHelp:'console.anthropic.com → API keys'},
@@ -573,16 +573,96 @@ function socialDigest(j){
     if(j.errors?.[p])s+=`\n(${label[p]}: ${j.errors[p]})`}
   return s+'\nNote: a small sample of public posts, not a representative survey.';
 }
+/* social search runs on the phone; the relay only forwards calls to Monid (keeps the free Worker under its CPU limit) */
+const SOC=(()=>{try{return Object.assign({prov:{},schema:{}},JSON.parse(localStorage.getItem('council.soc')||'{}'))}catch{return {prov:{},schema:{}}}})();
+const saveSOC=()=>{try{localStorage.setItem('council.soc',JSON.stringify(SOC))}catch{}};
+async function relayCall(path,body){
+  const r=await fetch(S.relay.url+path,{method:body?'POST':'GET',signal:ctrl?.signal,headers:{'Content-Type':'application/json','x-relay-token':S.relay.token},body:body?JSON.stringify(body):undefined});
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401&&j.error)throw new Error(j.error);
+  return {r,j};
+}
+async function socProvider(p){
+  const ep=`/free/${p}/search`;if(SOC.prov[ep])return SOC.prov[ep];
+  const {r,j}=await relayCall('/v1/discover',{query:`free ${p} search`,limit:20,minScore:0.01});
+  if(!r.ok)throw new Error(j.error||j.message||`discover failed (${r.status})`);
+  const hit=(j.results||[]).find(x=>x.endpoint===ep)||(j.results||[]).find(x=>String(x.endpoint||'').startsWith(`/free/${p}/`));
+  if(!hit)throw new Error(`Monid didn't list ${ep}`);
+  SOC.prov[ep]=hit.provider;saveSOC();return hit.provider;
+}
+async function socSchema(provider,ep){
+  const k=provider+' '+ep;if(SOC.schema[k])return SOC.schema[k];
+  const {r,j}=await relayCall('/v1/inspect',{provider,endpoint:ep});
+  if(!r.ok)throw new Error(j.error||j.message||`inspect failed (${r.status})`);
+  const I=j.input||{};
+  SOC.schema[k]={props:{...(I.queryParams?.properties||{}),...(I.body?.properties||{}),...(I.pathParams?.properties||{})},required:[...(I.queryParams?.required||[]),...(I.body?.required||[])]};
+  saveSOC();return SOC.schema[k];
+}
+function socInput({props,required},query,limit){
+  const keys=Object.keys(props),QK=/^(query|q|keyword|keywords|search|search_?query|search_?term|term|searchTerms?)$/i,LK=/^(limit|max|max_?results|maxItems|count|num|size|page_?size)$/i;
+  const qk=keys.find(k=>QK.test(k))||required.find(k=>(props[k]?.type||'string')==='string')||keys.find(k=>props[k]?.type==='string')||'query';
+  const input={[qk]:props[qk]?.type==='array'?[query]:query};
+  const lk=keys.find(k=>LK.test(k)&&['number','integer'].includes(props[k]?.type));
+  if(lk)input[lk]=Math.min(limit,props[lk].maximum||limit);
+  return input;
+}
+async function socRun(provider,ep,input){
+  let {r,j}=await relayCall('/v1/run',{provider,endpoint:ep,input});
+  if(r.status===202&&j.runId){
+    const t0=Date.now();
+    while(Date.now()-t0<40000){
+      await sleep(1500);if(ctrl?.signal.aborted)throw new DOMException('stopped','AbortError');
+      ({j}=await relayCall('/v1/runs/'+encodeURIComponent(j.runId)));
+      if(['COMPLETED','FAILED','BLOCKED','STOPPED','TIMED_OUT'].includes(j.status))break;
+    }
+    if(j.status!=='COMPLETED')throw new Error(`run ${String(j.status||'did not finish').toLowerCase()}${j.reason?': '+j.reason:''}`);
+  }else if(!r.ok)throw new Error(r.status===429?'free limit reached for now (429)':j.error||j.message||`Monid run failed (${r.status})`);
+  const hs=j.providerResponse?.httpStatus;
+  if(hs&&hs>=400)throw new Error(hs===429?'free limit reached for now (429)':`provider returned ${hs}`);
+  return j.output??j;
+}
+function socArray(o,d=0){
+  if(Array.isArray(o))return o;if(!o||typeof o!=='object'||d>3)return [];
+  for(const k of ['items','results','data','posts','videos','children','list','aweme_list']){const a=socArray(o[k],d+1);if(a.length)return a}
+  for(const v of Object.values(o)){const a=socArray(v,d+1);if(a.length)return a}
+  return [];
+}
+const socPick=(o,ks)=>{for(const k of ks){const v=k.split('.').reduce((a,b)=>a==null?a:a[b],o);if(v!=null&&v!=='')return v}return null};
+function socNormalize(out,p){
+  return socArray(out).map(raw=>{
+    const it=raw&&raw.data&&typeof raw.data==='object'&&!Array.isArray(raw.data)?{...raw,...raw.data}:raw||{};
+    let url=socPick(it,['url','link','permalink','webpage_url','share_url','shareUrl','videoUrl','video_url']);
+    if(typeof url==='string'&&url.startsWith('/'))url=(p==='reddit'?'https://www.reddit.com':'')+url;
+    if(!url&&p==='youtube'){const id=socPick(it,['videoId','video_id','id.videoId','id']);if(typeof id==='string')url='https://www.youtube.com/watch?v='+id}
+    if(!url&&p==='tiktok'){const id=socPick(it,['aweme_id','video_id','id']),u=socPick(it,['author.uniqueId','author.unique_id','username']);if(id&&u)url=`https://www.tiktok.com/@${u}/video/${id}`}
+    const text=socPick(it,['selftext','text','body','content','description','desc','caption','snippet']);
+    const num=v=>v==null||v===''?null:(typeof v==='object'?null:v);
+    return {platform:p,
+      title:String(socPick(it,['title','name','headline'])||(text?String(text).slice(0,90):'')).slice(0,200),
+      text:text&&typeof text!=='object'?String(text).replace(/\s+/g,' ').slice(0,400):'',
+      url:typeof url==='string'?url:'',
+      author:String(socPick(it,['author.uniqueId','author.nickname','author','username','uploader','channelTitle','channel','channelName'])||'').slice(0,80),
+      where:String(socPick(it,['subreddit_name_prefixed','subreddit','channelTitle','channel'])||'').slice(0,80),
+      score:num(socPick(it,['score','ups','upvotes','viewCount','view_count','views','playCount','play_count','stats.playCount','statistics.play_count','likeCount','digg_count'])),
+      comments:num(socPick(it,['num_comments','numComments','commentCount','comment_count','stats.commentCount','statistics.comment_count'])),
+      date:String(socPick(it,['created_utc','created','publishedAt','published_at','createTime','create_time','upload_date','date'])||'')};
+  }).filter(x=>x.title||x.text);
+}
+async function socSearch(p,query,limit){
+  const ep=`/free/${p}/search`,provider=await socProvider(p);
+  const out=await socRun(provider,ep,socInput(await socSchema(provider,ep),query,limit));
+  return socNormalize(out,p).slice(0,limit);
+}
 async function runSocial(room,q){
   if(!S.relay.url||!S.relay.token){toast('Social pulse needs the relay set up in Settings.');return null}
   const query=q.replace(/@[\p{L}\p{N}_-]+/gu,'').replace(/\s+/g,' ').trim().slice(0,200);if(!query)return null;
   const msg=mk(room,{who:'sys',name:'Social pulse',kind:'social',pending:true,text:''});drawAll();
   try{
-    const r=await fetch(S.relay.url+'/social',{method:'POST',signal:ctrl?.signal,headers:{'Content-Type':'application/json','x-relay-token':S.relay.token},body:JSON.stringify({query,limit:5})});
-    const j=await r.json().catch(()=>({}));
-    if(!r.ok)throw new Error(j.error||`relay answered ${r.status}`);
-    const n=Object.values(j.results||{}).reduce((a,x)=>a+x.length,0);
-    msg.social=j;msg.text=n?socialDigest(j):'';if(!n)msg.err='No posts found'+(Object.keys(j.errors||{}).length?' — '+Object.entries(j.errors).map(([k,v])=>k+': '+v).join('; '):'.');
+    const results={},errors={},plats=['reddit','youtube','tiktok'];let net=0;
+    await Promise.all(plats.map(async p=>{try{results[p]=await socSearch(p,query,5)}catch(e){if(ctrl?.signal.aborted)throw e;if(e instanceof TypeError)net++;errors[p]=e instanceof TypeError?"couldn't reach the relay":String(e.message||e).slice(0,200)}}));
+    if(net===plats.length)throw new TypeError('network');
+    const j={query,results,errors},n=Object.values(results).reduce((a,x)=>a+x.length,0);
+    msg.social=j;msg.text=n?socialDigest(j):'';if(!n)msg.err='No posts found'+(Object.keys(errors).length?' — '+Object.entries(errors).map(([k,v])=>k+': '+v).join('; '):'.');
   }catch(e){msg.err=ctrl?.signal.aborted?'Stopped.':(e instanceof TypeError?"Couldn't reach your relay.":e.message)}
   msg.pending=false;draw(msg.id,true);saveRooms();return msg.err?null:msg;
 }
