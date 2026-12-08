@@ -246,7 +246,7 @@ footer{background:var(--bg2);border-top:1px solid var(--line);padding:8px 10px c
 <script type="module">
 {
 /* ───────── constants ───────── */
-const VERSION = '1.5.3';
+const VERSION = '1.5.4';
 const PROV = {
   openai:   {label:'OpenAI', def:'gpt-6.2-sol', keyHelp:'platform.openai.com → API keys'},
   anthropic:{label:'Anthropic', def:'claude-sonnet-5-5', keyHelp:'console.anthropic.com → API keys'},
@@ -604,6 +604,11 @@ function socInput({props,required},query,limit){
   const input={[qk]:props[qk]?.type==='array'?[query]:query};
   const lk=keys.find(k=>LK.test(k)&&['number','integer'].includes(props[k]?.type));
   if(lk)input[lk]=Math.min(limit,props[lk].maximum||limit);
+  const en=k=>Array.isArray(props[k]?.enum)?props[k].enum.map(String):[];
+  const tk=keys.find(k=>/^(t|time|timeframe|time_?range|time_?filter|period)$/i.test(k)&&en(k).length);
+  if(tk){const v=['year','all','month'].find(x=>en(tk).includes(x));if(v)input[tk]=v}
+  const sk=keys.find(k=>/^(sort|sort_?by|order)$/i.test(k)&&en(k).includes('relevance'));
+  if(sk)input[sk]='relevance';
   return input;
 }
 const monidErr=(j,st)=>{const m=[j?.error?.message,typeof j?.error==='string'?j.error:'',j?.message,j?.detail,j?.reason,j?.code&&typeof j.code==='string'?j.code:''].find(x=>typeof x==='string'&&x);return m?`${m.slice(0,140)} (${st})`:`Monid run failed (${st})`};
@@ -651,13 +656,23 @@ function socNormalize(out,p){
       date:String(socPick(it,['created_utc','created','publishedAt','published_at','createTime','create_time','upload_date','date'])||'')};
   }).filter(x=>x.title||x.text);
 }
+const SOC_STOP=new Set('a an the is are was were be been do does did actually really just think thinks what whats which who how why when where should would could can will i me my we our you your it its this that these those of to in on for with about from by at as or and but if than then so very much many some any'.split(' '));
+const socKeywords=q=>q.toLowerCase().replace(/[^\p{L}\p{N}\s]+/gu,' ').split(/\s+/).filter(w=>w&&!SOC_STOP.has(w)).slice(0,6).join(' ');
 async function socSearch(p,query,limit){
   const ep=`/free/${p}/search`,provider=await socProvider(p);
-  const schema=await socSchema(provider,ep);let out;
-  try{out=await socRun(provider,ep,socInput(schema,query,limit+4))}
-  catch(e){if(ctrl?.signal.aborted||e instanceof TypeError||/429|limit/i.test(e.message))throw e;await sleep(1200);out=await socRun(provider,ep,socInput(schema,query,limit))}
+  const schema=await socSchema(provider,ep),kw=socKeywords(query);
+  const tries=[[query,limit+4],[kw&&kw!==query.toLowerCase()?kw:query,limit]];let lastErr=null,items=[];
+  for(const [i,[q,l]] of tries.entries()){
+    if(i)await sleep(1000);
+    try{items=socClean(socNormalize(await socRun(provider,ep,socInput(schema,q,l)),p));lastErr=null;if(items.length)break}
+    catch(e){if(ctrl?.signal.aborted||e instanceof TypeError||/429|limit reached/i.test(e.message))throw e;lastErr=e}
+  }
+  if(lastErr&&!items.length)throw lastErr;
+  return items.slice(0,limit);
+}
+function socClean(list){
   const seen=new Set();
-  return socNormalize(out,p).filter(x=>{const k=(x.title||x.text).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'').slice(0,70);if(seen.has(k))return false;seen.add(k);return true}).slice(0,limit);
+  return list.filter(x=>{const k=(x.title||x.text).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'').slice(0,70);if(seen.has(k))return false;seen.add(k);return true});
 }
 async function runSocial(room,q){
   if(!S.relay.url||!S.relay.token){toast('Social pulse needs the relay set up in Settings.');return null}
