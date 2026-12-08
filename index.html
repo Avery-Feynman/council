@@ -246,7 +246,7 @@ footer{background:var(--bg2);border-top:1px solid var(--line);padding:8px 10px c
 <script type="module">
 {
 /* ───────── constants ───────── */
-const VERSION = '1.5.1';
+const VERSION = '1.5.2';
 const PROV = {
   openai:   {label:'OpenAI', def:'gpt-6.2-sol', keyHelp:'platform.openai.com → API keys'},
   anthropic:{label:'Anthropic', def:'claude-sonnet-5-5', keyHelp:'console.anthropic.com → API keys'},
@@ -571,7 +571,7 @@ function socialDigest(j){
   const label={reddit:'Reddit',youtube:'YouTube',tiktok:'TikTok'};let s=`[Social pulse — public posts found for "${j.query}"]`;
   for(const p of ['reddit','youtube','tiktok']){const items=j.results?.[p]||[];if(items.length){s+=`\n${label[p]}:`;for(const it of items)s+=`\n- "${it.title}" (${[it.where||it.author,it.score!=null?fmtN(it.score)+(p==='reddit'?' upvotes':' views'):'',it.comments!=null?fmtN(it.comments)+' comments':'',fmtD(it.date)].filter(Boolean).join(', ')})${it.text&&it.text!==it.title?': '+it.text.slice(0,240):''}`}
     if(j.errors?.[p])s+=`\n(${label[p]}: ${j.errors[p]})`}
-  return s+'\nNote: a small sample of public posts, not a representative survey.';
+  return s+'\nNote: a small sample of public posts, not a representative survey. You only see these titles and short snippets, not the videos or full threads — don\'t claim what a video or thread shows beyond that.';
 }
 /* social search runs on the phone; the relay only forwards calls to Monid (keeps the free Worker under its CPU limit) */
 const SOC=(()=>{try{return Object.assign({prov:{},schema:{}},JSON.parse(localStorage.getItem('council.soc')||'{}'))}catch{return {prov:{},schema:{}}}})();
@@ -627,6 +627,8 @@ function socArray(o,d=0){
   for(const v of Object.values(o)){const a=socArray(v,d+1);if(a.length)return a}
   return [];
 }
+const socName=v=>v==null?'':typeof v==='object'?(['name','title','uniqueId','unique_id','nickname','username','handle','displayName','display_name'].map(k=>v[k]).find(x=>typeof x==='string'&&x)||''):String(v);
+const socStr=(o,ks)=>{for(const k of ks){const v=socName(k.split('.').reduce((a,b)=>a==null?a:a[b],o));if(v)return v}return ''};
 const socPick=(o,ks)=>{for(const k of ks){const v=k.split('.').reduce((a,b)=>a==null?a:a[b],o);if(v!=null&&v!=='')return v}return null};
 function socNormalize(out,p){
   return socArray(out).map(raw=>{
@@ -634,15 +636,15 @@ function socNormalize(out,p){
     let url=socPick(it,['url','link','permalink','webpage_url','share_url','shareUrl','videoUrl','video_url']);
     if(typeof url==='string'&&url.startsWith('/'))url=(p==='reddit'?'https://www.reddit.com':'')+url;
     if(!url&&p==='youtube'){const id=socPick(it,['videoId','video_id','id.videoId','id']);if(typeof id==='string')url='https://www.youtube.com/watch?v='+id}
-    if(!url&&p==='tiktok'){const id=socPick(it,['aweme_id','video_id','id']),u=socPick(it,['author.uniqueId','author.unique_id','username']);if(id&&u)url=`https://www.tiktok.com/@${u}/video/${id}`}
+    if(!url&&p==='tiktok'){const id=socPick(it,['aweme_id','video_id','id']),u=socStr(it,['author.uniqueId','author.unique_id','authorMeta.name','username']);if(id&&u)url=`https://www.tiktok.com/@${u}/video/${id}`}
     const text=socPick(it,['selftext','text','body','content','description','desc','caption','snippet']);
     const num=v=>v==null||v===''?null:(typeof v==='object'?null:v);
     return {platform:p,
       title:String(socPick(it,['title','name','headline'])||(text?String(text).slice(0,90):'')).slice(0,200),
       text:text&&typeof text!=='object'?String(text).replace(/\s+/g,' ').slice(0,400):'',
       url:typeof url==='string'?url:'',
-      author:String(socPick(it,['author.uniqueId','author.nickname','author','username','uploader','channelTitle','channel','channelName'])||'').slice(0,80),
-      where:String(socPick(it,['subreddit_name_prefixed','subreddit','channelTitle','channel'])||'').slice(0,80),
+      author:socStr(it,['author','authorMeta','username','uploader','owner','channelTitle','channel','channelName']).slice(0,80),
+      where:(w=>p==='reddit'&&w&&!/^r\//.test(w)?'r/'+w:w)(socStr(it,['subreddit_name_prefixed','subreddit','channelTitle','channel','channelName','uploader'])).slice(0,80),
       score:num(socPick(it,['score','ups','upvotes','viewCount','view_count','views','playCount','play_count','stats.playCount','statistics.play_count','likeCount','digg_count'])),
       comments:num(socPick(it,['num_comments','numComments','commentCount','comment_count','stats.commentCount','statistics.comment_count'])),
       date:String(socPick(it,['created_utc','created','publishedAt','published_at','createTime','create_time','upload_date','date'])||'')};
@@ -650,8 +652,9 @@ function socNormalize(out,p){
 }
 async function socSearch(p,query,limit){
   const ep=`/free/${p}/search`,provider=await socProvider(p);
-  const out=await socRun(provider,ep,socInput(await socSchema(provider,ep),query,limit));
-  return socNormalize(out,p).slice(0,limit);
+  const out=await socRun(provider,ep,socInput(await socSchema(provider,ep),query,limit+4));
+  const seen=new Set();
+  return socNormalize(out,p).filter(x=>{const k=(x.title||x.text).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'').slice(0,70);if(seen.has(k))return false;seen.add(k);return true}).slice(0,limit);
 }
 async function runSocial(room,q){
   if(!S.relay.url||!S.relay.token){toast('Social pulse needs the relay set up in Settings.');return null}
