@@ -15,6 +15,7 @@ A private chat room on your phone where you, ChatGPT, Claude, Gemini, Grok, Mist
 - **Omnibrain files.** Tap the room title → *Browse Omnibrain files* to attach up to 5 notes from your repo as background for that room.
 - **Appeals.** Every ruling has *Challenge this ruling*, which runs an appeal round and a new ruling (stands / modified / overturned), and *Ask the dissenter to elaborate*.
 - **Track record.** Rulings log checkable predictions. When they're due, mark them in ☰ → Track record. You get hit rate, calibration and a Brier score, overall and per member, saved to `council/track-record.md`.
+- **Social pulse.** With the `Social` chip on, public Reddit, YouTube and TikTok posts about your question are pulled through your own Monid relay and shared with every member. Setup: [relay/README.md](relay/README.md).
 - **Backup models.** If a free OpenRouter model or a Gemini model is unavailable, the app switches to another one and shows "via …" on the reply.
 - **GitHub.** After every turn, each room is saved as Markdown to your repo (Omnibrain).
 - **Privacy.** Everything stays on the phone: rooms, keys and settings. Each API key is sent only to its own company, and there is no server in between.

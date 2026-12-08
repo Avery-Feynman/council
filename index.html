@@ -146,6 +146,8 @@ footer{background:var(--bg2);border-top:1px solid var(--line);padding:8px 10px c
 .chipbtn[aria-pressed=true]{border-color:var(--brass);color:var(--brass);background:rgba(201,162,39,.1)}
 #appealBar:empty{display:none}#appealBar{margin-bottom:8px}
 .research .bub{border-left-style:dashed;background:#1a2a2f}
+.social .bub{border-left-style:dashed;background:#2a2619}
+.sgrp{margin:6px 0 2px;font-size:13px;color:var(--brass);font-weight:650}
 .src{margin:8px 0 0;padding-left:1.3em;font-size:13px;color:var(--soft)}.src a{color:#9fc7e8;word-break:break-word}
 .vacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .vacts button{border:1px solid #c8bb98;background:var(--parch2);color:var(--pink);border-radius:10px;padding:8px 12px;min-height:40px;font-size:14px}
@@ -222,6 +224,7 @@ footer{background:var(--bg2);border-top:1px solid var(--line);padding:8px 10px c
         </div>
         <button id="len" class="chipbtn" title="How long the answers should be">Normal</button>
         <button id="web" class="chipbtn" aria-pressed="false" title="Gemini searches the web first and briefs the council">Web</button>
+        <button id="social" class="chipbtn" aria-pressed="false" title="Pull what people are saying on Reddit, YouTube and TikTok (via your Monid relay)">Social</button>
         <button id="talk" title="Let the members respond to each other">Let them talk ↻</button>
         <span id="mchips" style="display:contents"></span>
       </div>
@@ -243,7 +246,7 @@ footer{background:var(--bg2);border-top:1px solid var(--line);padding:8px 10px c
 <script type="module">
 {
 /* ───────── constants ───────── */
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 const PROV = {
   openai:   {label:'OpenAI', def:'gpt-6.2-sol', keyHelp:'platform.openai.com → API keys'},
   anthropic:{label:'Anthropic', def:'claude-sonnet-5-5', keyHelp:'console.anthropic.com → API keys'},
@@ -277,7 +280,7 @@ const LEN={brief:{label:'Brief',chat:'20–60 words',floor:'20–60 words',r1:'6
   normal:{label:'Normal',chat:'40–160 words',floor:'40–140 words',r1:'120–220 words',r2:'100–200 words',ruling:'2–5 sentences'},
   deep:{label:'Deep',chat:'150–400 words',floor:'120–300 words',r1:'250–450 words',r2:'200–350 words',ruling:'4–8 sentences'}};
 const L=()=>LEN[S.length]||LEN.normal;
-const DEFAULTS = () => ({userName:'Avery',mode:'chat',chair:'cla',length:'normal',web:false,about:'',keys:{openai:'',anthropic:'',google:'',xai:'',mistral:'',openrouter:''},
+const DEFAULTS = () => ({userName:'Avery',mode:'chat',chair:'cla',length:'normal',web:false,social:false,relay:{url:'',token:''},about:'',keys:{openai:'',anthropic:'',google:'',xai:'',mistral:'',openrouter:''},
   gh:{token:'',repo:'',branch:'main',dir:'council',auto:true},seats:DEFAULT_SEATS()});
 
 /* ───────── storage ───────── */
@@ -288,6 +291,7 @@ const LS = {
 let S = Object.assign(DEFAULTS(), LS.get('council.settings',{}));
 S.keys = Object.assign(DEFAULTS().keys, S.keys||{});
 S.gh = Object.assign(DEFAULTS().gh, S.gh||{});
+S.relay = Object.assign(DEFAULTS().relay, S.relay||{});
 if(!Array.isArray(S.seats)||!S.seats.length) S.seats = DEFAULT_SEATS();
 if(!S.addedMistral){if(!S.seats.some(s=>s.provider==='mistral'||s.id==='mis')){const li=S.seats.findIndex(s=>s.provider==='local');S.seats.splice(li<0?S.seats.length:li,0,MISTRAL_SEAT())}S.addedMistral=true;LS.set('council.settings',S)}
 if(!S.addedOpenRouter){if(!S.seats.some(s=>s.provider==='openrouter'||s.id==='opr')){const li=S.seats.findIndex(s=>s.provider==='local');S.seats.splice(li<0?S.seats.length:li,0,OPENROUTER_SEAT())}S.addedOpenRouter=true;LS.set('council.settings',S)}
@@ -342,6 +346,7 @@ function ctxText(room,limit){const c=room?.ctx||[];if(!c.length)return '';let s=
 function lineFor(m){
   if(m.who==='user')return `${S.userName}: ${m.text||''}${attText(m)}`;
   if(m.kind==='divider')return `— ${m.text} —`;
+  if(m.kind==='social')return m.err||!m.text?null:m.text;
   if(m.kind==='research')return m.err||!m.text?null:`[Web research brief, via Google Search]\n${stripThink(m.text)}${m.sources?.length?'\nSources: '+m.sources.map((x,i)=>`[${i+1}] ${x.title}`).join('; '):''}`;
   if(m.kind==='verdict')return m.verdict?`[CHAIR] Verdict (${m.name} presiding): ${verdictPlain(m.verdict)}`:null;
   if(m.err||!m.text)return null;
@@ -559,6 +564,29 @@ async function runResearch(room,q){
   return msg.err?null:msg;
 }
 
+/* social pulse via the user's Monid relay */
+function socialDigest(j){
+  const fmtN=n=>n==null||n===''?'':Number(n)>=1e6?(n/1e6).toFixed(1)+'M':Number(n)>=1e3?Math.round(n/1e3)+'k':String(n);
+  const fmtD=d=>/^\d{9,10}(\.\d+)?$/.test(d)?new Date(Number(d)*1000).toISOString().slice(0,10):String(d||'').slice(0,10);
+  const label={reddit:'Reddit',youtube:'YouTube',tiktok:'TikTok'};let s=`[Social pulse — public posts found for "${j.query}"]`;
+  for(const p of ['reddit','youtube','tiktok']){const items=j.results?.[p]||[];if(items.length){s+=`\n${label[p]}:`;for(const it of items)s+=`\n- "${it.title}" (${[it.where||it.author,it.score!=null?fmtN(it.score)+(p==='reddit'?' upvotes':' views'):'',it.comments!=null?fmtN(it.comments)+' comments':'',fmtD(it.date)].filter(Boolean).join(', ')})${it.text&&it.text!==it.title?': '+it.text.slice(0,240):''}`}
+    if(j.errors?.[p])s+=`\n(${label[p]}: ${j.errors[p]})`}
+  return s+'\nNote: a small sample of public posts, not a representative survey.';
+}
+async function runSocial(room,q){
+  if(!S.relay.url||!S.relay.token){toast('Social pulse needs the relay set up in Settings.');return null}
+  const query=q.replace(/@[\p{L}\p{N}_-]+/gu,'').replace(/\s+/g,' ').trim().slice(0,200);if(!query)return null;
+  const msg=mk(room,{who:'sys',name:'Social pulse',kind:'social',pending:true,text:''});drawAll();
+  try{
+    const r=await fetch(S.relay.url+'/social',{method:'POST',signal:ctrl?.signal,headers:{'Content-Type':'application/json','x-relay-token':S.relay.token},body:JSON.stringify({query,limit:5})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(j.error||`relay answered ${r.status}`);
+    const n=Object.values(j.results||{}).reduce((a,x)=>a+x.length,0);
+    msg.social=j;msg.text=n?socialDigest(j):'';if(!n)msg.err='No posts found'+(Object.keys(j.errors||{}).length?' — '+Object.entries(j.errors).map(([k,v])=>k+': '+v).join('; '):'.');
+  }catch(e){msg.err=ctrl?.signal.aborted?'Stopped.':(e instanceof TypeError?"Couldn't reach your relay.":e.message)}
+  msg.pending=false;draw(msg.id,true);saveRooms();return msg.err?null:msg;
+}
+
 /* chat mode */
 function mentioned(text){const out=[];const re=/@([\p{L}\p{N}_-]+)/gu;let m;while((m=re.exec(text))){const s=active().find(x=>x.name.toLowerCase()===m[1].toLowerCase()||x.code.toLowerCase()===m[1].toLowerCase());if(s&&!out.includes(s))out.push(s)}return out}
 function rotated(room,list){if(!list.length)return list;const k=(room.rot=(room.rot||0)+1)%list.length;return list.slice(k).concat(list.slice(0,k))}
@@ -592,7 +620,7 @@ async function runCouncil(room,q,qMsg){
   const tg=(s,r)=>`${codes[s.id]}·${n>1?n+'-':''}${ROMAN[r]}`;
   const qIdx=room.messages.indexOf(qMsg)+1;
   const prior=transcript(room.messages.slice(0,qIdx-1),40000);
-  const brief=room.messages.slice(qIdx).filter(m=>m.kind==='research'&&!m.err&&m.text).map(lineFor).join('\n\n');
+  const brief=room.messages.slice(qIdx).filter(m=>(m.kind==='research'||m.kind==='social')&&!m.err&&m.text).map(lineFor).join('\n\n');
   const qx=(q||'(see the attachments)')+attText(qMsg)+(brief?`\n\n${brief}`:'');const qImgs=imagesIn(room.messages.slice(0,qIdx));
   const bg=ctxText(room,15000);
   mk(room,{kind:'divider',who:'sys',text:`Session ${n} · Round I — sealed opening statements`,sess});
@@ -679,6 +707,7 @@ async function send(){
     if(ctrl.signal.aborted)return;
     if(appeal){await runAppeal(room,appeal,text||'(see attachments)');return}
     if(S.web&&text)await runResearch(room,text);
+    if(S.social&&text&&!ctrl.signal.aborted)await runSocial(room,text);
     if(ctrl.signal.aborted)return;
     if(S.mode==='council')await runCouncil(room,text,qMsg);
     else{const m=mentioned(text);await runChat(room,m.length?m:rotated(room,active()),false,m.length>0)}
@@ -710,6 +739,7 @@ function roomMarkdown(r){
   let s=`# ${roomTitle(r)}\n\n- Date: ${new Date(r.created).toISOString().slice(0,10)}\n- Convened by: ${S.userName}\n- Members: ${seatsUsed.map(x=>`${x.name} (${x.provider}/${x.model}) — ${x.role}`).join('; ')||'—'}\n- App: The Council ${VERSION}\n\n---\n\n`;
   for(const m of r.messages){
     if(m.kind==='divider'){s+=`## ${m.text}\n\n`;continue}
+    if(m.kind==='social'){if(m.text)s+=`> **Social pulse (Monid)**\n>\n> ${m.text.replace(/\n/g,'\n> ')}\n${m.social?'>\n'+['reddit','youtube','tiktok'].flatMap(p=>(m.social.results?.[p]||[]).filter(x=>x.url).map(x=>`> - [${x.title}](${x.url})`)).join('\n')+'\n':''}\n`;continue}
     if(m.kind==='research'){if(m.text)s+=`> **Web research brief (Google Search via ${m.name==='Web research'?(seatById(m.who)?.name||'Gemini'):m.name})**\n>\n> ${stripThink(m.text).replace(/\n/g,'\n> ')}\n${m.sources?.length?'>\n'+m.sources.map((x,i)=>`> [${i+1}] [${x.title}](${x.uri})`).join('\n')+'\n':''}\n`;continue}
     if(m.who==='user'){s+=`**${S.userName}${m.kind==='objection'?' (challenging the ruling)':''}:** ${m.text||''}\n\n`;for(const a of m.atts||[])s+=a.kind==='image'?`![Image ${a.n}: ${a.name}](attachments/${attFile(r,a)})\n\n`:`Attached: [${a.name}](attachments/${attFile(r,a)})${a.pages?` (${a.pages} pages)`:''}${a.empty?' — no readable text':''}\n\n`;continue}
     if(m.kind==='verdict'){const v=m.verdict;
@@ -774,6 +804,11 @@ function initials(seat){const n=seat?.name||'?';const clash=S.seats.some(o=>o!==
 function avatar(seat,extra=''){return `<div class="av ${extra}" style="--c:${esc(seat?.color||'#777')}" aria-hidden="true">${esc(initials(seat))}</div>`}
 function msgHTML(m){
   if(m.kind==='divider')return `<div class="divider" data-id="${m.id}">${esc(m.text)}</div>`;
+  if(m.kind==='social'){
+    const j=m.social;const label={reddit:'Reddit',youtube:'YouTube',tiktok:'TikTok'};
+    const groups=j?['reddit','youtube','tiktok'].filter(p=>(j.results?.[p]||[]).length||j.errors?.[p]).map(p=>`<div class="sgrp">${label[p]}</div>${(j.results?.[p]||[]).length?`<ol class="src" style="margin-top:2px">${j.results[p].map(it=>`<li>${it.url?`<a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a>`:esc(it.title)}${it.where||it.author?` <span style="color:var(--dim)">· ${esc(it.where||it.author)}</span>`:''}</li>`).join('')}</ol>`:''}${j.errors?.[p]?`<p class="lab" style="margin:2px 0">${esc(j.errors[p])}</p>`:''}`).join(''):'';
+    return `<div class="msg social" data-id="${m.id}" style="--c:#e0b66c"><div class="av" style="--c:#e0b66c" aria-hidden="true">S</div><div class="bub"><div class="meta"><b>Social pulse</b><span class="role">${j?'“'+esc(j.query)+'” on Reddit, YouTube, TikTok':'via your Monid relay'}</span></div>${m.pending?'<p class="thinking">pulling public posts…</p>':groups}${m.err?`<div class="err"><span>${esc(m.err)}</span></div>`:''}</div></div>`;
+  }
   if(m.who==='user'){
     const atts=(m.atts||[]).map(a=>a.kind==='image'?`<button class="thumb" data-view="${a.id}" aria-label="View image ${a.n}">${ATT.get(a.id)?`<img src="${ATT.get(a.id)}" alt="">`:''}<i>Image ${a.n}</i></button>`:`<span class="fchip"><b>${esc(a.ext||'FILE')}</b>${esc(a.name)}<small>${a.pages?a.pages+' pp · ':''}${fmtSize(a.size)}${a.empty?' · no readable text':''}</small></span>`).join('');
     return `<div class="msg u" data-id="${m.id}"><div class="bub"><div class="meta"><b>${esc(S.userName)}</b>${m.kind==='question'?'<span class="role">put to the council</span>':m.kind==='objection'?'<span class="role">challenges the ruling</span>':''}</div>${m.text?`<div class="body">${md(m.text)}</div>`:''}${atts?`<div class="atts">${atts}</div>`:''}</div></div>`;}
@@ -840,7 +875,7 @@ function drawAll(){
   $('#mchips').innerHTML=S.mode==='chat'?active().map(s=>`<button class="mchip" style="--c:${esc(s.color)}" data-mention="${esc(s.name)}">@${esc(s.name)}</button>`).join(''):'';
   document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===S.mode)));
   $('#talk').style.display=S.mode==='chat'?'':'none';
-  $('#len').textContent=L().label;$('#web').setAttribute('aria-pressed',String(!!S.web));
+  $('#len').textContent=L().label;$('#web').setAttribute('aria-pressed',String(!!S.web));$('#social').setAttribute('aria-pressed',String(!!S.social));
   $('#title small').textContent+=(r.ctx?.length?` · ${r.ctx.length} Omnibrain file${r.ctx.length>1?'s':''}`:'');
   drawAppealBar();
   drawHint();if(!r.messages.length)main.scrollTop=0;else if(stick)toBottom(true);
@@ -875,6 +910,11 @@ function openSettings(){
   ${fld('About me — every member reads this',`<textarea data-set="about" placeholder="A few lines about you, your work and what you care about. Keep private details out: free-tier providers may train on what you send.">${esc(S.about||'')}</textarea>`,'Members use it only where relevant.')}
   <h4>API keys</h4><p class="lab" style="margin-top:0">Stored only on this phone. Each key is sent only to its own company.</p>
   ${k('openai')}${k('anthropic')}${k('google')}${k('xai')}${k('openrouter')}${k('mistral')}
+  <h4>Social pulse (Monid relay)</h4>
+  <p class="lab" style="margin-top:0">Pulls public Reddit, YouTube and TikTok posts through your own Cloudflare relay. Setup guide: relay/README.md in your council repo.</p>
+  ${fld('Relay address',`<input data-relay="url" value="${esc(S.relay.url)}" placeholder="https://council-social.yourname.workers.dev" autocapitalize="off" spellcheck="false">`)}
+  ${fld('Relay password',`<div class="two"><input type="password" data-relay="token" value="${esc(S.relay.token)}" placeholder="the RELAY_TOKEN you set" autocomplete="off"><button class="btn" data-act="gentoken">New</button></div>`,'Tap New to make a strong password, then paste it into Cloudflare as RELAY_TOKEN.')}
+  <div class="acts" style="margin-bottom:6px"><button class="btn" data-act="relaytest">Test relay</button></div>
   <h4>Chair</h4>${fld('Who presides over council rulings',`<select data-set="chair">${S.seats.map(s=>`<option value="${s.id}" ${s.id===S.chair?'selected':''}>${esc(s.name)}</option>`).join('')}</select>`)}
   <h4>Save to GitHub (Omnibrain)</h4>
   ${fld('Repository',`<input data-gh="repo" value="${esc(S.gh.repo)}" placeholder="owner/omnibrain" autocapitalize="off" spellcheck="false">`)}
@@ -903,6 +943,7 @@ function openSeats(){
 sheet.addEventListener('input',e=>{const t=e.target;
   if(t.dataset.key){S.keys[t.dataset.key]=t.value.trim();saveS()}
   else if(t.dataset.set){S[t.dataset.set]=t.value;if(t.dataset.set==='userName'&&!S.userName.trim())S.userName='You';saveS()}
+  else if(t.dataset.relay){S.relay[t.dataset.relay]=t.value.trim().replace(/\/+$/,'');saveS()}
   else if(t.dataset.gh){S.gh[t.dataset.gh]=t.type==='checkbox'?t.checked:t.value.trim();saveS()}
   else if(t.dataset.seat){const s=S.seats[+t.dataset.seat],f=t.dataset.f;
     if(f==='on')s.on=t.checked;else if(f==='provider'){s.provider=t.value;s.model=PROV[t.value].def;saveS();openSeatsKeep(+t.dataset.seat);return}
@@ -930,6 +971,8 @@ sheet.addEventListener('click',async e=>{const b=e.target.closest('button,[data-
   else if(a==='copymd'){try{await navigator.clipboard.writeText(roomMarkdown(ensureRoom()));toast('Transcript copied as Markdown')}catch{toast('Copy was blocked by the browser.')}}
   else if(a==='rename'){closeSheet();rename()}
   else if(a==='roomsheet')openRoomSheet();
+  else if(a==='gentoken'){const arr=new Uint8Array(24);crypto.getRandomValues(arr);const t=[...arr].map(x=>x.toString(16).padStart(2,'0')).join('');S.relay.token=t;saveS();const f=sheet.querySelector('[data-relay="token"]');if(f){f.value=t;f.type='text'}try{await navigator.clipboard.writeText(t);toast('New password made and copied — paste it into Cloudflare as RELAY_TOKEN.',5000)}catch{toast('New password made — copy it from the field and paste it into Cloudflare as RELAY_TOKEN.',5000)}}
+  else if(a==='relaytest'){if(!S.relay.url||!S.relay.token)return toast('Fill in the relay address and password first.');b.textContent='Testing…';try{const r=await fetch(S.relay.url+'/health',{headers:{'x-relay-token':S.relay.token}});const j=await r.json().catch(()=>({}));toast(r.ok&&j.ok?'Relay works and Monid accepted the key ✓':r.status===401?'The relay password doesn\'t match RELAY_TOKEN.':j.error||(j.monidStatus===401?'The relay works, but Monid rejected MONID_KEY.':`Relay answered ${r.status}`),5500)}catch{toast("Couldn't reach the relay — check the address (https://…workers.dev).",5000)}b.textContent='Test relay'}
   else if(a==='track')openTrack();
   else if(a==='ctxload'){b.textContent='Loading…';try{treeCache=treeCache||await ghTree();drawCtxList();b.textContent='Refresh list';b.onclick=()=>{treeCache=null}}catch(err){toast(err.message,4500);b.textContent='Browse Omnibrain files'}}
   else if(a==='export')exportBackup();
@@ -1000,6 +1043,7 @@ $('#title').addEventListener('click',openRoomSheet);
 $('#bar1').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.mode){S.mode=b.dataset.mode;saveS();drawAll()}
   if(b.id==='len'){S.length={brief:'normal',normal:'deep',deep:'brief'}[S.length]||'normal';saveS();drawAll();toast(`Answer length: ${L().label}`)}
+  if(b.id==='social'){if(!S.relay.url||!S.relay.token){toast('Set up the Social relay in Settings first.',4000);openSettings();return}S.social=!S.social;saveS();drawAll();toast(S.social?'Social pulse on: Reddit, YouTube and TikTok posts get pulled before the council answers.':'Social pulse off.')}
   if(b.id==='web'){S.web=!S.web;saveS();drawAll();toast(S.web?'Web research on: Gemini searches first and briefs the council.':'Web research off.')}
   if(b.dataset.mention){const v=inp.value;inp.value=(v&&!/\s$/.test(v)?v+' ':v)+'@'+b.dataset.mention+' ';inp.focus();grow()}});
 list.addEventListener('click',e=>{

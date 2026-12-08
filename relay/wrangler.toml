@@ -1,0 +1,8 @@
+name = "council-social"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+# Secrets (set in the Cloudflare dashboard, never here):
+#   MONID_KEY, RELAY_TOKEN
+[vars]
+ALLOWED_ORIGINS = "https://avery-feynman.github.io"
